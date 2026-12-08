@@ -2,7 +2,11 @@ import '../../market/domain/market.dart';
 
 typedef Watchlist = ({int id, String name, List<Stock> stocks});
 
-sealed class Edit {
+sealed class ListEvent {
+  const ListEvent();
+}
+
+sealed class Edit extends ListEvent {
   const Edit(this.id);
   final int id;
 }
@@ -24,4 +28,9 @@ class SetStocks extends Edit {
 abstract interface class WatchlistRepository {
   Future<List<Watchlist>> read();
   Future<List<Watchlist>> apply(Edit edit);
+}
+
+class SelectList extends ListEvent {
+  const SelectList(this.id);
+  final int id;
 }

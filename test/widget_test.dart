@@ -1,30 +1,185 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zto_trade_clone/features/market/data/quotes.dart';
+import 'package:zto_trade_clone/features/market/domain/market.dart';
+import 'package:zto_trade_clone/features/market/presentation/market_page.dart';
+import 'package:zto_trade_clone/features/trading/domain/trading.dart';
+import 'package:zto_trade_clone/features/holdings/domain/portfolio.dart';
+import 'package:zto_trade_clone/core/ui.dart';
 
-import 'package:zto_trade_clone/main.dart';
+class ManualFeed implements MarketFeed {
+  final source = StreamController<({Stock stock, int price})>.broadcast(
+    sync: true,
+  );
+  @override
+  Stream<({Stock stock, int price})> get ticks => source.stream;
+  void tick(Stock stock, int price) => source.add((stock: stock, price: price));
+  @override
+  void dispose() => source.close();
+  @override
+  void setActive(bool value) {}
+}
+
+class Ledger implements AccountRepository {
+  @override
+  TradingAccount current = const TradingAccount.empty();
+  final orders = <Receipt>[];
+  @override
+  Stream<TradingAccount> get changes => const Stream.empty();
+  @override
+  Future<List<Receipt>> history() async => orders;
+  @override
+  Future<Receipt> execute(Order order) async {
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    current = current.execute(order);
+    final receipt = (
+      id: orders.length + 1,
+      order: order,
+      balance: current.balance,
+    );
+    orders.add(receipt);
+    return receipt;
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  late ManualFeed feed;
+  late Quotes market;
+  late Ledger ledger;
+  setUp(() {
+    feed = ManualFeed();
+    market = Quotes(feed);
+    ledger = Ledger();
   });
+  tearDown(() async {
+    await market.dispose();
+    feed.dispose();
+  });
+  Widget shell(Widget child, Brightness brightness) => MultiRepositoryProvider(
+    providers: [
+      RepositoryProvider<MarketRepository>.value(value: market),
+      RepositoryProvider<AccountRepository>.value(value: ledger),
+    ],
+    child: MaterialApp(
+      theme: tradeTheme(brightness),
+      home: Scaffold(body: child),
+    ),
+  );
+
+  test(
+    'subscriptions replay current quotes, skip unrelated ticks and cancel',
+    () async {
+      feed.tick(Stock.tcs, 100);
+      final observed = <Quote>[];
+      final sub = market.watch(Stock.tcs).listen(observed.add);
+      feed.tick(Stock.infy, 101);
+      feed.tick(Stock.tcs, 103);
+      await Future<void>.delayed(Duration.zero);
+      expect(observed.map((q) => q.price), [100, 103]);
+      expect(observed.last.previous, 100);
+      await sub.cancel();
+      expect(market.listeners, 0);
+    },
+  );
+
+  test('rank, row identity and aggregate follow the same price snapshot', () {
+    for (final s in [Stock.tcs, Stock.infy, Stock.itc]) {
+      ledger.current = ledger.current.execute((
+        stock: s,
+        side: Side.buy,
+        quantity: 5,
+        price: s.close,
+        time: DateTime.utc(2026),
+      ));
+    }
+    feed.tick(Stock.tcs, Stock.tcs.close + 1);
+    final before = PortfolioSnapshot.project(ledger.current, market.snapshot);
+    expect(before.ranking.symbols.first, Stock.tcs);
+    feed.tick(Stock.infy, Stock.infy.close + 2);
+    final after = PortfolioSnapshot.project(
+      ledger.current,
+      market.snapshot,
+      previous: before,
+    );
+    expect(after.ranking.symbols.first, Stock.infy);
+    expect(after.rows[Stock.itc], before.rows[Stock.itc]);
+    expect(after.totals.profit, 15);
+    expect(
+      after.totals.value,
+      after.rows.values.fold<int>(0, (a, r) => a + r.value),
+    );
+    expect(after.totals.value - after.totals.invested, after.totals.profit);
+    expect(
+      PortfolioSnapshot.project(
+        ledger.current,
+        market.snapshot,
+        sort: SortBy.value,
+      ).ranking.symbols.first,
+      Stock.tcs,
+    );
+  });
+
+  testWidgets('reordering keeps correct quote binding and isolates updates', (
+    tester,
+  ) async {
+    Widget rows(List<Stock> stocks) => shell(
+      Column(children: [for (final s in stocks) StockRow(s, key: ValueKey(s))]),
+      Brightness.dark,
+    );
+    await tester.pumpWidget(rows([Stock.tcs, Stock.infy]));
+    const key = ValueKey('price-INFY');
+    final unchanged = tester.widget<Text>(find.byKey(key));
+    feed.tick(Stock.tcs, 12345);
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(key)), same(unchanged));
+    await tester.pumpWidget(rows([Stock.infy, Stock.tcs]));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey(Stock.tcs)),
+        matching: find.text('₹123.45'),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(rows([Stock.infy]));
+    await tester.pump();
+    expect(market.listeners, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final theme in Brightness.values) {
+    testWidgets(
+      'ticket validation, live estimate, duplicate prevention and receipt in $theme',
+      (t) async {
+        await t.binding.setSurfaceSize(const Size(360, 800));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.pumpWidget(shell(const MarketPage(), theme));
+        await t.tap(find.text('TCS'));
+        await t.pumpAndSettle();
+        final field = find.byKey(const ValueKey('quantity'));
+        final submit = find.byKey(const ValueKey('submit'));
+        for (final text in ['0', '-2', '1.5', '99999']) {
+          await t.enterText(field, text);
+          await t.pump();
+          expect(t.widget<FilledButton>(submit).onPressed, isNull);
+        }
+        await t.enterText(field, '2');
+        feed.tick(Stock.tcs, 12345);
+        await t.pump();
+        expect(find.text('₹246.90'), findsOneWidget);
+        await t.ensureVisible(submit);
+        await t.tap(submit);
+        await t.tap(submit);
+        await t.pump();
+        feed.tick(Stock.tcs, 70000);
+        await t.pumpAndSettle();
+        expect(find.text('Order filled'), findsOneWidget);
+        expect(ledger.orders.single.order.price, 12345);
+        expect(find.text('₹246.90'), findsOneWidget);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 }

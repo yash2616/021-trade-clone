@@ -44,17 +44,20 @@ class TradingAccount {
   }
 
   TradeFailure? validate(Order order) {
-    if (order.quantity < 1 || order.quantity > maxQuantity)
+    if (order.quantity < 1 || order.quantity > maxQuantity) {
       return TradeFailure.quantity;
+    }
     if (order.price <= 0 || order.price > 100000000) return TradeFailure.price;
     if (order.side == Side.buy) {
       if (order.quantity > balance ~/ order.price) return TradeFailure.funds;
-      if (held(order.stock) + order.quantity > maxQuantity)
+      if (held(order.stock) + order.quantity > maxQuantity) {
         return TradeFailure.limit;
+      }
     } else {
       if (order.quantity > held(order.stock)) return TradeFailure.shares;
-      if (balance > 9000000000000000000 - order.price * order.quantity)
+      if (balance > 9000000000000000000 - order.price * order.quantity) {
         return TradeFailure.limit;
+      }
     }
     return null;
   }
