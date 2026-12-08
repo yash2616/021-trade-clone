@@ -8,6 +8,7 @@ import 'package:zto_trade_clone/features/market/domain/market.dart';
 import 'package:zto_trade_clone/features/market/presentation/market_page.dart';
 import 'package:zto_trade_clone/features/trading/domain/trading.dart';
 import 'package:zto_trade_clone/features/holdings/domain/portfolio.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/holdings.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 
 class ManualFeed implements MarketFeed {
@@ -81,6 +82,62 @@ void main() {
       expect(observed.map((q) => q.price), [100, 103]);
       expect(observed.last.previous, 100);
       await sub.cancel();
+      expect(market.listeners, 0);
+    },
+  );
+
+  test(
+    'submit captures the latest quote and rejects a now unaffordable buy',
+    () async {
+      ledger.current = TradingAccount(1000000, {});
+      final place = PlaceOrder(market, ledger);
+      feed.tick(Stock.tcs, 99900);
+      expect(
+        market.latest(Stock.tcs).price * 10,
+        lessThan(ledger.current.balance),
+      );
+      feed.tick(Stock.tcs, 100100);
+      final pending = place(Stock.tcs, Side.buy, 10);
+      feed.tick(Stock.tcs, 99900);
+      await expectLater(pending, throwsA(TradeFailure.funds));
+      expect(ledger.current.balance, 1000000);
+      expect(ledger.orders, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'bursts produce a single internally consistent projection per frame',
+    (t) async {
+      for (final stock in [Stock.tcs, Stock.infy]) {
+        ledger.current = ledger.current.execute((
+          stock: stock,
+          side: Side.buy,
+          quantity: 2,
+          price: stock.close,
+          time: DateTime.utc(2026),
+        ));
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+      final cubit = PortfolioCubit(ledger, market);
+      final snapshots = <PortfolioSnapshot>[];
+      final sub = cubit.stream.listen(snapshots.add);
+      await t.idle(); // Drain the initial replay before injecting a burst.
+      for (var i = 1; i <= 50; i++) {
+        feed.tick(Stock.tcs, Stock.tcs.close + i);
+        feed.tick(Stock.infy, Stock.infy.close - i);
+      }
+      expect(market.latest(Stock.tcs).price, Stock.tcs.close + 50);
+      await t.pump();
+      expect(snapshots.single.totals.profit, 0);
+      expect(snapshots.single.rows[Stock.tcs]!.profit, 100);
+      expect(snapshots.single.rows[Stock.infy]!.profit, -100);
+      feed.tick(Stock.infy, Stock.infy.close + 100);
+      await t.pump();
+      expect(snapshots.last.ranking.symbols.first, Stock.infy);
+      expect(snapshots.last.totals.profit, 300);
+      unawaited(sub.cancel());
+      unawaited(cubit.close());
+      await t.pump();
       expect(market.listeners, 0);
     },
   );
