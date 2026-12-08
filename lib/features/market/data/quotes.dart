@@ -44,10 +44,16 @@ class MockMarketFeed implements MarketFeed {
   void _restart() {
     _timer?.cancel();
     if (!_active || _paused) return;
-    _timer = Timer.periodic(
-      Duration(milliseconds: 100 ~/ _rate),
-      (_) => _tick(),
-    );
+    var delivered = 0;
+    _timer = Timer.periodic(Duration(milliseconds: 100 ~/ _rate), (timer) {
+      // Periodic timers can skip callback slots during a slow frame. Catch up
+      // at most one market round, never an unbounded backlog on resume.
+      final due = (timer.tick - delivered).clamp(1, Stock.values.length);
+      delivered = timer.tick;
+      for (var i = 0; i < due; i++) {
+        _tick();
+      }
+    });
   }
 
   void _tick() {
