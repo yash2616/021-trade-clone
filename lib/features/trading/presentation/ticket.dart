@@ -11,6 +11,7 @@ import '../../market/presentation/quote_cubit.dart';
 import '../domain/trading.dart';
 
 void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
+  ScaffoldMessenger.of(context).clearSnackBars();
   Navigator.push(
     context,
     MaterialPageRoute<void>(

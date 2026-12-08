@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/money.dart';
@@ -18,10 +19,16 @@ class PortfolioCubit extends Cubit<PortfolioSnapshot> {
       if (account.current.holdings.keys.any(
         (s) => book[s]!.price != state.rows[s]?.price,
       )) {
-        _update();
+        // Several incoming prices may share one display frame. Only the
+        // projection is deferred. Order execution always reads the live book.
+        _frame ??= SchedulerBinding.instance.scheduleFrameCallback((_) {
+          _frame = null;
+          if (!isClosed) _update();
+        });
       }
     });
   }
+  int? _frame;
   final AccountRepository account;
   final MarketRepository market;
   late final StreamSubscription<TradingAccount> _account;
@@ -43,6 +50,9 @@ class PortfolioCubit extends Cubit<PortfolioSnapshot> {
   );
   @override
   Future<void> close() async {
+    if (_frame case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+    }
     await _market.cancel();
     await _account.cancel();
     await super.close();

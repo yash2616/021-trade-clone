@@ -102,6 +102,12 @@ void main() {
       await t.enterText(find.byType(TextField), 'Core picks');
       await pause();
       await tap(find.text('Save'));
+      await tap(find.byType(PopupMenuButton<String>));
+      await tap(find.text('Rename'));
+      await t.enterText(find.byType(TextField), 'Long term');
+      await pause();
+      await tap(find.text('Save'));
+      expect(find.text('Long term'), findsOneWidget);
       await tap(find.text('Add stocks'));
       for (final symbol in ['RELIANCE', 'TCS', 'INFY']) {
         await tap(find.text(symbol));
@@ -114,7 +120,7 @@ void main() {
       );
       await pause();
       await tap(find.byTooltip('Remove INFY'));
-      await pause(4);
+      await pause(5);
       await shot('watchlists');
       final saved = (await session.lists.read()).last;
       expect(saved.stocks, [Stock.tcs, Stock.reliance]);
@@ -131,6 +137,8 @@ void main() {
       await nav('Holdings');
       await shot('holdings');
       expect(session.account.current.held(Stock.reliance), 15);
+      await tap(find.text('Sort · P&L'));
+      await tap(find.text('Symbol'));
       await tap(find.byTooltip('Reverse order'));
       await tap(find.text('RELIANCE'));
       await quantity('16');
@@ -155,10 +163,21 @@ void main() {
       expect(session.account.current.holdings, before.holdings);
       expect(await session.account.history(), hasLength(5));
       expect(session.initial.last.stocks, saved.stocks);
+      await nav('Watchlists');
+      await tap(find.text('Long term'));
+      expect(find.text('RELIANCE'), findsOneWidget);
+      await tap(find.text('Favourites'));
+      await tap(find.byType(PopupMenuButton<String>));
+      await tap(find.text('Delete'));
+      await tap(find.text('Delete'));
+      expect((await session.lists.read()).single.name, 'Long term');
+      await nav('Holdings');
       if (demo) {
         await t.longPress(find.text('Holdings').first);
         await pause();
-        await tap(find.text('10×'));
+        await tap(find.text('5×'), 3);
+        await tap(find.text('High volatility'), 3);
+        await tap(find.text('10×'), 3);
         await tap(find.text('Populate all holdings'));
         await tap(find.text('Replace'));
         await tap(find.text('P&L crossover'));
@@ -170,7 +189,9 @@ void main() {
         );
         await pause(3);
         await nav('Market');
-        await pause(3);
+        await pause(5);
+        await t.fling(find.byType(Scrollable).first, const Offset(0, 330), 700);
+        await pause(5);
         debugPrint('CAPTURE_end');
         await pause(2);
       }

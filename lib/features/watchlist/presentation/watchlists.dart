@@ -177,6 +177,7 @@ class Watchlists extends StatelessWidget {
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           content: Text('${s.symbol} removed'),
           action: SnackBarAction(
             label: 'Undo',
