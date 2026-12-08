@@ -1,0 +1,102 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:zto_trade_clone/core/database.dart';
+import 'package:zto_trade_clone/features/market/domain/market.dart';
+import 'package:zto_trade_clone/features/trading/data/sql_account.dart';
+import 'package:zto_trade_clone/features/trading/domain/trading.dart';
+import 'package:zto_trade_clone/features/watchlist/data/sql_lists.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/watchlist.dart';
+
+void main() {
+  sqfliteFfiInit();
+  late Directory dir;
+  late Database db;
+  late SqlAccount account;
+  Future<void> open() async {
+    db = await openStore(databaseFactoryFfi, location: '${dir.path}/test.db');
+    account = await SqlAccount.load(db);
+  }
+
+  Future<void> close() async {
+    await account.dispose();
+    await db.close();
+  }
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp();
+    await open();
+  });
+  tearDown(() async {
+    await close();
+    await dir.delete(recursive: true);
+  });
+  final order = (
+    stock: Stock.tcs,
+    side: Side.buy,
+    quantity: 1,
+    price: 60000000,
+    time: DateTime.utc(2026),
+  );
+
+  test('concurrent orders serialize, only one can afford execution', () async {
+    final both = [account.execute(order), account.execute(order)];
+    await expectLater(Future.wait(both), throwsA(TradeFailure.funds));
+    await close();
+    await open();
+    expect(account.current.balance, 40000000);
+    expect(account.current.held(Stock.tcs), 1);
+    expect((await account.history()).single.order, order);
+  });
+
+  test('order insert failure rolls back both wallet and inventory', () async {
+    await db.execute(
+      "CREATE TRIGGER fail BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'injected'); END",
+    );
+    await expectLater(account.execute(order), throwsA(TradeFailure.storage));
+    expect(account.current.balance, TradingAccount.initialBalance);
+    await close();
+    await open();
+    expect(account.current.balance, TradingAccount.initialBalance);
+    expect(account.current.holdings, isEmpty);
+    expect(await account.history(), isEmpty);
+  });
+
+  test(
+    'watchlists preserve order, membership and deletion across launches',
+    () async {
+      final lists = SqlLists(db);
+      await lists.apply(const NameList(0, 'Second'));
+      await lists.apply(const NameList(1, 'First'));
+      await lists.apply(const SetStocks(2, [Stock.tcs]));
+      await lists.apply(const SetStocks(1, [Stock.infy, Stock.tcs]));
+      await close();
+      await open();
+      final restored = SqlLists(db);
+      final rows = await restored.read();
+      expect(rows.first.name, 'First');
+      expect(rows.first.stocks, [Stock.infy, Stock.tcs]);
+      expect(rows.last.stocks, [Stock.tcs]);
+      await restored.apply(const DeleteList(1));
+      await restored.apply(const DeleteList(2));
+      await close();
+      await open();
+      expect(await SqlLists(db).read(), isEmpty);
+      expect(await db.query('items'), isEmpty);
+    },
+  );
+
+  test('debug fixtures replay from the initial account', () async {
+    await account.reset(populate: true);
+    final replay = (await account.history()).reversed.fold(
+      const TradingAccount.empty(),
+      (a, r) => a.execute(r.order),
+    );
+    expect(replay.holdings, account.current.holdings);
+    expect(replay.balance, account.current.balance);
+    expect(replay.holdings, hasLength(10));
+    await account.reset(populate: false);
+    expect(await account.history(), isEmpty);
+  });
+}
