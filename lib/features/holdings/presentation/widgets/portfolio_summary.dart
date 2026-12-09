@@ -6,7 +6,8 @@ import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 
 import '../../domain/entity/portfolio_snapshot.dart';
-import '../bloc/portfolio_cubit.dart';
+import '../bloc/portfolio_bloc.dart';
+import '../bloc/portfolio_state.dart';
 
 class PortfolioSummary extends StatelessWidget {
   const PortfolioSummary({super.key});
@@ -14,7 +15,7 @@ class PortfolioSummary extends StatelessWidget {
   @override
   Widget build(
     BuildContext context,
-  ) => BlocSelector<PortfolioCubit, PortfolioSnapshot, Totals>(
+  ) => BlocSelector<PortfolioBloc, PortfolioState, Totals>(
     selector: (state) => state.totals,
     builder: (context, totals) {
       final change = totals.profit;

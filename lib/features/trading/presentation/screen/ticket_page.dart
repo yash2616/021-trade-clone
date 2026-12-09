@@ -16,7 +16,9 @@ import 'package:zto_trade_clone/features/trading/domain/usecase/preview_order.da
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_bloc.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_event.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_state.dart';
-import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_cubit.dart';
+import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_bloc.dart';
+import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_event.dart';
+import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_state.dart';
 import 'package:zto_trade_clone/features/trading/presentation/screen/receipt_page.dart';
 
 import '../widgets/order_action.dart';
@@ -30,12 +32,12 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
       builder: (context) => MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (c) => TicketCubit(
+            create: (c) => TicketBloc(
               c.read<MarketRepository>(),
               c.read<AccountRepository>(),
               stock,
               side: side,
-            ),
+            )..add(const TicketSubscriptionRequested()),
           ),
           BlocProvider(
             create: (c) => OrderBloc(
@@ -60,7 +62,7 @@ class TicketPage extends StatefulWidget {
 
 class _TicketPageState extends State<TicketPage> {
   late final input = TextEditingController(
-    text: context.read<TicketCubit>().state.input,
+    text: context.read<TicketBloc>().state.input,
   );
 
   @override
@@ -74,9 +76,9 @@ class _TicketPageState extends State<TicketPage> {
     final busy = context.select((OrderBloc b) => b.state is OrderSubmitting);
     return MultiBlocListener(
       listeners: [
-        // Buttons such as Max buy change the quantity in the cubit; mirror
+        // Buttons such as Max buy change the quantity in the bloc; mirror
         // that into the field without disturbing what the user is typing.
-        BlocListener<TicketCubit, TicketState>(
+        BlocListener<TicketBloc, TicketState>(
           listenWhen: (a, b) => a.input != b.input,
           listener: (_, state) {
             if (input.text != state.input) {
@@ -156,7 +158,7 @@ class _Quote extends StatelessWidget {
   const _Quote();
   @override
   Widget build(BuildContext context) {
-    final quote = context.select((TicketCubit c) => c.state.quote);
+    final quote = context.select((TicketBloc b) => b.state.quote);
     return TicketQuote(
       quote,
       context.read<MarketRepository>().recent(quote.stock),
@@ -168,7 +170,7 @@ class _SidePicker extends StatelessWidget {
   const _SidePicker();
   @override
   Widget build(BuildContext context) {
-    final side = context.select((TicketCubit c) => c.state.side);
+    final side = context.select((TicketBloc b) => b.state.side);
     final accent = side == Side.buy
         ? context.colors.primary
         : context.colors.error;
@@ -194,7 +196,7 @@ class _SidePicker extends StatelessWidget {
       ],
       selected: {side},
       onSelectionChanged: (v) {
-        context.read<TicketCubit>().selectSide(v.single);
+        context.read<TicketBloc>().add(TicketSideChanged(v.single));
         _edited(context);
       },
     );
@@ -206,7 +208,7 @@ class _QuantityHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (side, maximum) = context.select(
-      (TicketCubit c) => (c.state.side, c.state.preview.maximum),
+      (TicketBloc b) => (b.state.side, b.state.preview.maximum),
     );
     return Row(
       children: [
@@ -215,7 +217,9 @@ class _QuantityHeader extends StatelessWidget {
           onPressed: maximum.isZero
               ? null
               : () {
-                  context.read<TicketCubit>().fillMaximum();
+                  context.read<TicketBloc>().add(
+                    const TicketMaximumRequested(),
+                  );
                   _edited(context);
                 },
           child: Text(
@@ -245,7 +249,7 @@ class _QuantityField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final problem = context.select((TicketCubit c) => _problem(c.state));
+    final problem = context.select((TicketBloc b) => _problem(b.state));
     final rejected = context.select(
       (OrderBloc b) => switch (b.state) {
         OrderRejected(:final failure) => failure.message,
@@ -253,9 +257,9 @@ class _QuantityField extends StatelessWidget {
       },
     );
     final shares = context.select(
-      (TicketCubit c) => c.state.preview.quantity?.shares ?? 0,
+      (TicketBloc b) => b.state.preview.quantity?.shares ?? 0,
     );
-    final cubit = context.read<TicketCubit>();
+    final ticket = context.read<TicketBloc>();
     return TextField(
       key: const ValueKey('quantity'),
       controller: controller,
@@ -263,7 +267,7 @@ class _QuantityField extends StatelessWidget {
       style: digits.copyWith(fontSize: 22),
       keyboardType: TextInputType.number,
       onChanged: (value) {
-        cubit.editQuantity(value);
+        ticket.add(TicketQuantityChanged(value));
         _edited(context);
       },
       decoration: InputDecoration(
@@ -273,7 +277,7 @@ class _QuantityField extends StatelessWidget {
           tooltip: 'Decrease',
           onPressed: shares > 1
               ? () {
-                  cubit.stepQuantity(-1);
+                  ticket.add(const TicketQuantityStepped(-1));
                   _edited(context);
                 }
               : null,
@@ -283,7 +287,7 @@ class _QuantityField extends StatelessWidget {
           tooltip: 'Increase',
           onPressed: shares < Quantity.maximum
               ? () {
-                  cubit.stepQuantity(1);
+                  ticket.add(const TicketQuantityStepped(1));
                   _edited(context);
                 }
               : null,
@@ -298,7 +302,7 @@ class _Estimate extends StatelessWidget {
   const _Estimate();
   @override
   Widget build(BuildContext context) {
-    final OrderPreview p = context.select((TicketCubit c) => c.state.preview);
+    final OrderPreview p = context.select((TicketBloc b) => b.state.preview);
     final buy = p.side == Side.buy;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -333,11 +337,11 @@ class _SubmitBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final busy = context.select((OrderBloc b) => b.state is OrderSubmitting);
     final (stock, side, quantity, canSubmit) = context.select(
-      (TicketCubit c) => (
-        c.state.stock,
-        c.state.side,
-        c.state.preview.quantity,
-        c.state.preview.canSubmit,
+      (TicketBloc b) => (
+        b.state.stock,
+        b.state.side,
+        b.state.preview.quantity,
+        b.state.preview.canSubmit,
       ),
     );
     return OrderAction(

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_bloc.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_event.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdings_navigator.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/screen/holdings_page.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
@@ -49,7 +50,11 @@ class TradeApp extends StatelessWidget {
               d.analytics,
             ),
           ),
-          BlocProvider(create: (_) => PortfolioCubit(d.account, d.market)),
+          BlocProvider(
+            create: (_) =>
+                PortfolioBloc(d.account, d.market)
+                  ..add(const PortfolioSubscriptionRequested()),
+          ),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,

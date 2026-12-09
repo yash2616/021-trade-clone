@@ -4,7 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_bloc.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_state.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdings_navigator.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
@@ -15,7 +16,7 @@ class PositionRow extends StatelessWidget {
   @override
   Widget build(
     BuildContext context,
-  ) => BlocSelector<PortfolioCubit, PortfolioSnapshot, Position?>(
+  ) => BlocSelector<PortfolioBloc, PortfolioState, Position?>(
     selector: (s) => s.rows[stock],
     builder: (c, row) {
       if (row == null) return const SizedBox.shrink();

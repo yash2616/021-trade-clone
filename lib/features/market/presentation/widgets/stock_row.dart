@@ -6,7 +6,9 @@ import 'package:zto_trade_clone/core/presentation/design_system/design_system.da
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
-import 'package:zto_trade_clone/features/market/presentation/bloc/quote_cubit.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_bloc.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_event.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_state.dart';
 import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
@@ -72,23 +74,33 @@ class StockRow extends StatelessWidget {
                     Expanded(
                       flex: chart ? 59 : 54,
                       child: BlocProvider(
-                        create: (_) => QuoteCubit(market, stock),
-                        child: BlocBuilder<QuoteCubit, Quote>(
-                          builder: (context, q) => !chart
-                              ? _Price(q)
+                        create: (_) =>
+                            QuoteBloc(market, stock)
+                              ..add(const QuoteSubscriptionRequested()),
+                        child: BlocBuilder<QuoteBloc, QuoteState>(
+                          builder: (context, state) => !chart
+                              ? _Price(state.quote)
                               : Row(
                                   children: [
                                     Expanded(
                                       child: SizedBox(
                                         height: 32,
-                                        child: TrendLine([
-                                          for (final p in market.recent(stock))
-                                            p.paise,
-                                        ], context.move(q.change.sign)),
+                                        child: TrendLine(
+                                          [
+                                            for (final p in market.recent(
+                                              stock,
+                                            ))
+                                              p.paise,
+                                          ],
+                                          context.move(state.quote.change.sign),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    SizedBox(width: 119, child: _Price(q)),
+                                    SizedBox(
+                                      width: 119,
+                                      child: _Price(state.quote),
+                                    ),
                                   ],
                                 ),
                         ),

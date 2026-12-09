@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_bloc.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_event.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_state.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/widgets/portfolio_summary.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/widgets/position_row.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -14,7 +16,7 @@ class HoldingsPage extends StatelessWidget {
   @override
   Widget build(
     BuildContext context,
-  ) => BlocSelector<PortfolioCubit, PortfolioSnapshot, Ranking>(
+  ) => BlocSelector<PortfolioBloc, PortfolioState, Ranking>(
     selector: (s) => s.ranking,
     builder: (c, rank) {
       final stocks = rank.symbols;
@@ -45,7 +47,9 @@ class HoldingsPage extends StatelessWidget {
                       child: Text('Positions · ${stocks.length}', style: title),
                     ),
                     PopupMenuButton<SortBy>(
-                      onSelected: c.read<PortfolioCubit>().sort,
+                      onSelected: (sort) => c.read<PortfolioBloc>().add(
+                        PortfolioSortSelected(sort),
+                      ),
                       itemBuilder: (_) => [
                         for (final sort in SortBy.values)
                           PopupMenuItem(value: sort, child: Text(sort.label)),
@@ -63,7 +67,9 @@ class HoldingsPage extends StatelessWidget {
                     ),
                     IconButton(
                       tooltip: 'Reverse order',
-                      onPressed: () => c.read<PortfolioCubit>().sort(rank.sort),
+                      onPressed: () => c.read<PortfolioBloc>().add(
+                        PortfolioSortSelected(rank.sort),
+                      ),
                       icon: Icon(
                         rank.descending
                             ? Icons.arrow_downward
