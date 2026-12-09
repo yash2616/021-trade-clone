@@ -4,12 +4,12 @@ sealed class WatchlistsEvent {
   const WatchlistsEvent();
 }
 
-class EditList extends WatchlistsEvent {
-  const EditList(this.edit);
-  final Edit edit;
+final class WatchlistEdited extends WatchlistsEvent {
+  const WatchlistEdited(this.edit);
+  final WatchlistEdit edit;
 }
 
-class SelectList extends WatchlistsEvent {
-  const SelectList(this.id);
+final class WatchlistSelected extends WatchlistsEvent {
+  const WatchlistSelected(this.id);
   final int id;
 }

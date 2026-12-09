@@ -6,7 +6,11 @@ import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_row.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
+import 'package:zto_trade_clone/core/domain/result.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_failure.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_name.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/usecase/edit_watchlist.dart';
 import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_bloc.dart';
 import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_event.dart';
 import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_state.dart';
@@ -29,31 +33,40 @@ class _WatchlistsState extends State<Watchlists> {
   }
 
   Future<void> _name(BuildContext context, [Watchlist? list]) async {
-    final bloc = context.read<ListsBloc>();
-    var value = list?.name ?? '';
-    final result = await showDialog<String>(
+    final bloc = context.read<WatchlistsBloc>();
+    var value = list?.name.value ?? '';
+    final result = await showDialog<WatchlistName>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, refresh) {
-          final duplicate = bloc.state.lists.any(
-            (l) =>
-                l.id != list?.id &&
-                l.name.toLowerCase() == value.trim().toLowerCase(),
+          final checked = checkWatchlistName(
+            value,
+            bloc.state.lists,
+            renaming: list?.id,
           );
-          final valid = value.trim().isNotEmpty && !duplicate;
+          final name = switch (checked) {
+            Ok(value: final name) => name,
+            Err() => null,
+          };
+          // An empty field only disables Save; it is not an error yet.
+          final problem = switch (checked) {
+            Err(failure: WatchlistFailure.emptyName) => null,
+            Err(:final failure) => failure.message,
+            Ok() => null,
+          };
           return AlertDialog(
             title: Text(list == null ? 'New watchlist' : 'Rename watchlist'),
             content: TextFormField(
               autofocus: true,
-              initialValue: list?.name,
-              maxLength: 30,
+              initialValue: list?.name.value,
+              maxLength: WatchlistName.maxLength,
               onChanged: (v) => refresh(() => value = v),
               decoration: InputDecoration(
                 labelText: 'Watchlist name',
-                errorText: duplicate ? 'Name already in use' : null,
+                errorText: problem,
               ),
               onFieldSubmitted: (_) {
-                if (valid) Navigator.pop(c, value.trim());
+                if (name != null) Navigator.pop(c, name);
               },
             ),
             actions: [
@@ -62,7 +75,7 @@ class _WatchlistsState extends State<Watchlists> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: valid ? () => Navigator.pop(c, value.trim()) : null,
+                onPressed: name == null ? null : () => Navigator.pop(c, name),
                 child: const Text('Save'),
               ),
             ],
@@ -71,21 +84,31 @@ class _WatchlistsState extends State<Watchlists> {
       ),
     );
     if (result != null && !bloc.isClosed) {
-      bloc.add(EditList(NameList(list?.id ?? 0, result)));
+      bloc.add(
+        WatchlistEdited(
+          list == null
+              ? CreateWatchlist(result)
+              : RenameWatchlist(list.id, result),
+        ),
+      );
     }
   }
 
   Future<void> _pick(BuildContext context, Watchlist list) async {
     final result = await pickStocks(context, list.stocks);
     if (result != null && context.mounted) {
-      context.read<ListsBloc>().add(EditList(SetStocks(list.id, result)));
+      context.read<WatchlistsBloc>().add(
+        WatchlistEdited(SetWatchlistStocks(list.id, result)),
+      );
     }
   }
 
   void _remove(BuildContext context, Watchlist list, Stock s) {
-    final bloc = context.read<ListsBloc>();
+    final bloc = context.read<WatchlistsBloc>();
     final index = list.stocks.indexOf(s);
-    bloc.add(EditList(SetStocks(list.id, [...list.stocks]..remove(s))));
+    bloc.add(
+      WatchlistEdited(SetWatchlistStocks(list.id, [...list.stocks]..remove(s))),
+    );
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -100,8 +123,8 @@ class _WatchlistsState extends State<Watchlists> {
                   .firstOrNull;
               if (current == null || current.stocks.contains(s)) return;
               bloc.add(
-                EditList(
-                  SetStocks(
+                WatchlistEdited(
+                  SetWatchlistStocks(
                     list.id,
                     [...current.stocks]
                       ..insert(index.clamp(0, current.stocks.length), s),
@@ -115,10 +138,12 @@ class _WatchlistsState extends State<Watchlists> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocConsumer<ListsBloc, ListState>(
+  Widget build(
+    BuildContext context,
+  ) => BlocConsumer<WatchlistsBloc, WatchlistsState>(
     listener: (context, state) {
       if (editingId != null &&
-          (state.selected != editingId ||
+          (state.selectedId != editingId ||
               state.lists
                       .where((l) => l.id == editingId)
                       .firstOrNull
@@ -128,8 +153,8 @@ class _WatchlistsState extends State<Watchlists> {
         setState(() => editingId = null);
       }
       if (state.lists.isNotEmpty &&
-          state.lists.last.id == state.selected &&
-          !state.busy) {
+          state.lists.last.id == state.selectedId &&
+          !state.creating) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (tabs.hasClients && tabs.position.maxScrollExtent > 0) {
             tabs.animateTo(
@@ -140,29 +165,29 @@ class _WatchlistsState extends State<Watchlists> {
           }
         });
       }
-      if (state.error != null) {
+      if (state.failure case final failure?) {
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
-          ..showSnackBar(SnackBar(content: Text(state.error!)));
+          ..showSnackBar(SnackBar(content: Text(failure.message)));
       }
     },
     builder: (context, state) {
-      final bloc = context.read<ListsBloc>();
-      final list = state.lists.where((l) => l.id == state.selected).firstOrNull;
+      final bloc = context.read<WatchlistsBloc>();
+      final list = state.selected;
       if (list == null) {
         return Empty(
           Icons.bookmarks_outlined,
           'Your watchlists',
           'Group stocks to follow them together.',
           action: FilledButton(
-            onPressed: state.busy ? null : () => _name(context),
+            onPressed: state.creating ? null : () => _name(context),
             child: const Text('New watchlist'),
           ),
         );
       }
       final editing = editingId == list.id;
       return IgnorePointer(
-        ignoring: state.busy,
+        ignoring: state.creating,
         child: Column(
           children: [
             Row(
@@ -180,7 +205,7 @@ class _WatchlistsState extends State<Watchlists> {
                             child: ChoiceChip(
                               showCheckmark: false,
                               label: Text(
-                                item.name,
+                                item.name.value,
                                 style: TextStyle(
                                   color: item.id == list.id
                                       ? context.colors.onPrimary
@@ -189,7 +214,8 @@ class _WatchlistsState extends State<Watchlists> {
                                 ),
                               ),
                               selected: item.id == list.id,
-                              onSelected: (_) => bloc.add(SelectList(item.id)),
+                              onSelected: (_) =>
+                                  bloc.add(WatchlistSelected(item.id)),
                             ),
                           ),
                       ],
@@ -209,12 +235,12 @@ class _WatchlistsState extends State<Watchlists> {
                     }
                     if (await confirm(
                           context,
-                          'Delete ${list.name}?',
+                          'Delete ${list.name.value}?',
                           'This will remove the list and its stocks. Your holdings are unaffected.',
                           'Delete',
                         ) &&
                         !bloc.isClosed) {
-                      bloc.add(EditList(DeleteList(list.id)));
+                      bloc.add(WatchlistEdited(DeleteWatchlist(list.id)));
                     }
                   },
                   itemBuilder: (_) => const [
@@ -283,7 +309,9 @@ class _WatchlistsState extends State<Watchlists> {
                         final stocks = [...list.stocks];
                         final moved = stocks.removeAt(from);
                         stocks.insert(to, moved);
-                        bloc.add(EditList(SetStocks(list.id, stocks)));
+                        bloc.add(
+                          WatchlistEdited(SetWatchlistStocks(list.id, stocks)),
+                        );
                       },
                       itemBuilder: (c, index) {
                         final s = list.stocks[index];

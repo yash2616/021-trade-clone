@@ -43,8 +43,11 @@ class TradeApp extends StatelessWidget {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (_) =>
-                ListsBloc(d.editWatchlist, d.initialWatchlists, d.analytics),
+            create: (_) => WatchlistsBloc(
+              d.editWatchlist,
+              d.initialWatchlists,
+              d.analytics,
+            ),
           ),
           BlocProvider(create: (_) => PortfolioCubit(d.account, d.market)),
         ],

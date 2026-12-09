@@ -193,7 +193,7 @@ void main() {
       await tap(find.byType(PopupMenuButton<String>));
       await tap(find.text('Delete'));
       await tap(find.text('Delete'));
-      expect((await session.watchlists.read()).single.name, 'Long term');
+      expect((await session.watchlists.read()).single.name.value, 'Long term');
       await nav('Holdings');
       if (demo) {
         await t.longPress(find.text('Holdings').first);

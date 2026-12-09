@@ -16,8 +16,11 @@ import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
 import 'package:zto_trade_clone/features/watchlist/data/repository/sql_watchlist_repository.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
 import 'package:zto_trade_clone/features/watchlist/data/source/local/watchlist_local_data_source.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_failure.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_name.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -95,19 +98,32 @@ void main() {
     'watchlists preserve order, membership and deletion across launches',
     () async {
       final lists = SqlLists(WatchlistLocalDataSource(db));
-      await lists.apply(const NameList(0, 'Second'));
-      await lists.apply(const NameList(1, 'First'));
-      await lists.apply(const SetStocks(2, [Stock.tcs]));
-      await lists.apply(const SetStocks(1, [Stock.infy, Stock.tcs]));
+      WatchlistName name(String raw) => (WatchlistName.parse(
+        raw,
+      ) as Ok<WatchlistName, WatchlistFailure>).value;
+      await lists.apply(CreateWatchlist(name('Second')));
+      await lists.apply(RenameWatchlist(1, name('First')));
+      await lists.apply(const SetWatchlistStocks(2, [Stock.tcs]));
+      await lists.apply(const SetWatchlistStocks(1, [Stock.infy, Stock.tcs]));
+      // The database is the final guard against a duplicate name.
+      expect(
+        await lists.apply(RenameWatchlist(2, name('FIRST'))),
+        isA<Err<List<Watchlist>, WatchlistFailure>>().having(
+          (e) => e.failure,
+          'failure',
+          WatchlistFailure.duplicateName,
+        ),
+      );
       await close();
       await open();
       final restored = SqlLists(WatchlistLocalDataSource(db));
       final rows = await restored.read();
-      expect(rows.first.name, 'First');
+      expect(rows.first.name.value, 'First');
+      expect(rows.last.name.value, 'Second');
       expect(rows.first.stocks, [Stock.infy, Stock.tcs]);
       expect(rows.last.stocks, [Stock.tcs]);
-      await restored.apply(const DeleteList(1));
-      await restored.apply(const DeleteList(2));
+      await restored.apply(const DeleteWatchlist(1));
+      await restored.apply(const DeleteWatchlist(2));
       await close();
       await open();
       expect(await SqlLists(WatchlistLocalDataSource(db)).read(), isEmpty);
