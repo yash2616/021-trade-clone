@@ -110,6 +110,36 @@ void main() {
       reason: 'Add new features to the allowed graph',
     );
   });
+
+  test('state is managed by blocs with explicit events and states', () {
+    final presentation = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.contains('/presentation/bloc/'));
+    for (final file in presentation) {
+      final source = file.readAsStringSync();
+      expect(
+        source,
+        isNot(contains(RegExp(r'\bCubit\b'))),
+        reason: '${file.path}: use a Bloc with events and states',
+      );
+    }
+    final blocs = presentation.where((f) => f.path.endsWith('_bloc.dart'));
+    expect(blocs, isNotEmpty);
+    for (final bloc in blocs) {
+      final base = bloc.path.substring(
+        0,
+        bloc.path.length - '_bloc.dart'.length,
+      );
+      for (final part in ['event', 'state']) {
+        expect(
+          File('${base}_$part.dart').existsSync(),
+          isTrue,
+          reason: '${bloc.path} needs its ${part}s in ${base}_$part.dart',
+        );
+      }
+    }
+  });
 }
 
 /// Turns a package or relative import into a `lib/...` path; other

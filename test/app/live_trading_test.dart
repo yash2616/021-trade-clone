@@ -5,16 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:zto_trade_clone/app/navigation/app_navigator.dart';
-
-import '../support/fakes.dart';
-
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/domain/result.dart';
 import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/domain/usecase/project_portfolio.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_bloc.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_event.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_state.dart';
 import 'package:zto_trade_clone/features/market/data/repository/quote_book_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -27,6 +26,8 @@ import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dar
 import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
+
+import '../support/fakes.dart';
 
 class Ledger implements AccountRepository {
   @override
@@ -134,9 +135,10 @@ void main() {
         );
       }
       await t.pumpWidget(const SizedBox.shrink());
-      final cubit = PortfolioCubit(ledger, market);
-      final snapshots = <PortfolioSnapshot>[];
-      final sub = cubit.stream.listen(snapshots.add);
+      final bloc = PortfolioBloc(ledger, market)
+        ..add(const PortfolioSubscriptionRequested());
+      final snapshots = <PortfolioState>[];
+      final sub = bloc.stream.listen(snapshots.add);
       await t.idle(); // Drain the initial replay before injecting a burst.
       for (var i = 1; i <= 50; i++) {
         feed.tick(Stock.tcs, Stock.tcs.close.paise + i);
@@ -152,7 +154,7 @@ void main() {
       expect(snapshots.last.ranking.symbols.first, Stock.infy);
       expect(snapshots.last.totals.profit, const Money(300));
       unawaited(sub.cancel());
-      unawaited(cubit.close());
+      unawaited(bloc.close());
       await t.pump();
       expect(market.activeSubscriptions, 0);
     },
