@@ -38,7 +38,7 @@ Close and relaunch the app to check lists, their ordering, cash, holdings and re
 
 ## Debug controls
 
-Long-press the page title in a debug build. The console reports measured tick throughput and active quote subscriptions. Pause the feed or select 1, 5 or 10 ticks per stock per second. Try bull, bear or high-volatility scenarios.
+Long-press the page title in a debug build. The console reports measured tick throughput and active quote subscriptions. Pause the feed or select 1, 2, 5 or 10 ticks per stock per second. Try bull, bear or high-volatility scenarios.
 
 For a reproducible sorting check, choose **Populate all holdings**, confirm, select **P&L crossover** and return to Holdings with P&L descending. RELIANCE and TCS exchange ranks every three seconds. **Populate all holdings** and **Reset demo account** replace local orders, holdings and cash after confirmation. Watchlists are preserved.
 
