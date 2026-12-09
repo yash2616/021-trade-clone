@@ -7,7 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/app/app.dart';
-import 'package:zto_trade_clone/app/session.dart';
+import 'package:zto_trade_clone/app/di/app_dependencies.dart';
 import 'package:zto_trade_clone/app/database.dart';
 
 void main() {
@@ -15,10 +15,10 @@ void main() {
     ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   const seconds = int.fromEnvironment('BENCH_SECONDS', defaultValue: 60);
   testWidgets('scroll ten live holdings at three tick rates', (t) async {
-    final session = await Session.open(
+    final session = await AppDependencies.open(
       await openAppDatabase(databaseFactory, location: inMemoryDatabasePath),
     );
-    await session.account.reset(populate: true);
+    await session.demoAccount.reset(populate: true);
     await t.pumpWidget(TradeApp(session));
     await t.pump(const Duration(seconds: 1));
     await t.tap(find.text('Holdings').last);
@@ -27,11 +27,11 @@ void main() {
     final budget = 1000000 / hz;
     final results = <String, dynamic>{};
     for (final rate in [1, 5, 10]) {
-      session.feed.configure(rate: rate);
+      session.feedControl.configure(rate: rate);
       await t.pump(const Duration(seconds: 2));
       final frames = <FrameTiming>[];
       void collect(List<FrameTiming> batch) => frames.addAll(batch);
-      final start = session.quotes.sequence;
+      final start = session.diagnostics.ticksReceived;
       final clock = Stopwatch()..start();
       binding.addTimingsCallback(collect);
       var direction = -1;
@@ -66,14 +66,14 @@ void main() {
         'hz': hz,
         'frames': frames.length,
         'actualTicksPerSec':
-            (session.quotes.sequence - start) *
+            (session.diagnostics.ticksReceived - start) *
             1000 /
             clock.elapsedMilliseconds,
         'buildP95us': p95(frames.map((f) => f.buildDuration.inMicroseconds)),
         'rasterP95us': p95(frames.map((f) => f.rasterDuration.inMicroseconds)),
         'overBudgetPercent': slow * 100 / frames.length,
         'rssBytes': ProcessInfo.currentRss,
-        'subscriptions': session.quotes.listeners,
+        'subscriptions': session.diagnostics.activeSubscriptions,
       };
       debugPrint('BENCH ${results['${rate * 10} ticks/s']}');
     }

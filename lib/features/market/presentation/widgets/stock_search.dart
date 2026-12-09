@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 Future<void> searchStocks(BuildContext context) async {
   var search = '';
@@ -65,5 +67,7 @@ Future<void> searchStocks(BuildContext context) async {
       },
     ),
   );
-  if (result != null && context.mounted) openTicket(context, result);
+  if (result != null && context.mounted) {
+    context.read<MarketNavigator>().openStock(context, result);
+  }
 }

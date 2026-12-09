@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 Future<List<Stock>?> pickStocks(BuildContext context, List<Stock> stocks) {

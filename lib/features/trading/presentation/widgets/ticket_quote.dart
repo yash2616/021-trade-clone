@@ -4,6 +4,7 @@ import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/trend.dart';
 import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 import '../../../market/domain/entity/quote.dart';
 

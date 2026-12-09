@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
 import 'package:zto_trade_clone/features/trading/presentation/screen/receipt_page.dart';

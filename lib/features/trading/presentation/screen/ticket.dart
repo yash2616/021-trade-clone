@@ -33,10 +33,7 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
           ),
           BlocProvider(
             create: (c) => OrderBloc(
-              PlaceOrder(
-                c.read<MarketRepository>(),
-                c.read<AccountRepository>(),
-              ),
+              c.read<PlaceOrder>(),
               analytics: c.read<AnalyticsService?>(),
             ),
           ),

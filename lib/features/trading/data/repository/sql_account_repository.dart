@@ -8,9 +8,10 @@ import '../../domain/entity/order.dart';
 import '../../domain/entity/trade_failure.dart';
 import '../../domain/entity/trading_account.dart';
 import '../../domain/repository/account_repository.dart';
+import '../../domain/repository/demo_account.dart';
 import '../source/local/account_local_data_source.dart';
 
-class SqlAccount implements AccountRepository {
+class SqlAccount implements AccountRepository, DemoAccount {
   SqlAccount._(this._storage, this._current);
   final AccountLocalDataSource _storage;
   TradingAccount _current;
@@ -47,6 +48,7 @@ class SqlAccount implements AccountRepository {
   @override
   Future<List<Receipt>> history() => _storage.history();
 
+  @override
   Future<void> reset({required bool populate}) async {
     final next = await _storage.transaction((tx) async {
       var account = const TradingAccount.empty();

@@ -8,7 +8,8 @@ import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/market/presentation/bloc/quote_cubit.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 class StockRow extends StatelessWidget {
   const StockRow(this.stock, {super.key, this.leading, this.trailing});
@@ -21,7 +22,9 @@ class StockRow extends StatelessWidget {
     return Column(
       children: [
         InkWell(
-          onTap: editing ? null : () => openTicket(context, stock),
+          onTap: editing
+              ? null
+              : () => context.read<MarketNavigator>().openStock(context, stock),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: editing ? 4 : 18,

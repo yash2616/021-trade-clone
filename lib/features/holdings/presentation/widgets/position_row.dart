@@ -6,8 +6,8 @@ import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
-import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdings_navigator.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 class PositionRow extends StatelessWidget {
   const PositionRow(this.stock, {super.key});
@@ -27,7 +27,7 @@ class PositionRow extends StatelessWidget {
         fontWeight: FontWeight.w400,
       );
       return InkWell(
-        onTap: () => openTicket(c, stock, side: Side.sell),
+        onTap: () => c.read<HoldingsNavigator>().openPosition(c, stock),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(

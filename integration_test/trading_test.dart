@@ -5,7 +5,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/app/app.dart';
-import 'package:zto_trade_clone/app/session.dart';
+import 'package:zto_trade_clone/app/di/app_dependencies.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -22,7 +22,7 @@ void main() {
       addTearDown(t.testTextInput.unregister);
       final file = path.join(await getDatabasesPath(), 'walkthrough-test.db');
       await deleteDatabase(file);
-      var session = await Session.open(
+      var session = await AppDependencies.open(
         await openAppDatabase(databaseFactory, location: file),
       );
       Future<void> pause([int seconds = 2]) async {
@@ -143,7 +143,7 @@ void main() {
       await tap(find.text('Done'));
       await pause(4);
       await shot('watchlists');
-      final saved = (await session.lists.read()).last;
+      final saved = (await session.watchlists.read()).last;
       expect(saved.stocks, [Stock.tcs, Stock.reliance, Stock.hdfc, Stock.itc]);
       await tap(find.text('RELIANCE'));
       await quantity('99999');
@@ -177,7 +177,7 @@ void main() {
       await shot('history');
       final before = session.account.current;
       await close();
-      session = await Session.open(
+      session = await AppDependencies.open(
         await openAppDatabase(databaseFactory, location: file),
       );
       await launch();
@@ -185,7 +185,7 @@ void main() {
       expect(session.account.current.balance, before.balance);
       expect(session.account.current.holdings, before.holdings);
       expect(await session.account.history(), hasLength(5));
-      expect(session.initial.last.stocks, saved.stocks);
+      expect(session.initialWatchlists.last.stocks, saved.stocks);
       await nav('Watchlists');
       await tap(find.text('Long term'));
       expect(find.text('RELIANCE'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
       await tap(find.byType(PopupMenuButton<String>));
       await tap(find.text('Delete'));
       await tap(find.text('Delete'));
-      expect((await session.lists.read()).single.name, 'Long term');
+      expect((await session.watchlists.read()).single.name, 'Long term');
       await nav('Holdings');
       if (demo) {
         await t.longPress(find.text('Holdings').first);

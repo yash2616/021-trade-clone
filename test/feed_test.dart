@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
 import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/market_scenario.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 void main() {
@@ -25,18 +26,18 @@ void main() {
         );
       });
       feed.setActive(true);
-      for (final rate in [1, 5, 10]) {
+      for (final rate in feed.supportedRates) {
         seen.clear();
-        feed.configure(rate: rate, scenario: Scenario.volatile);
+        feed.configure(rate: rate, scenario: MarketScenario.volatile);
         t.elapse(const Duration(seconds: 10));
         expect(seen.length, 10);
         expect(seen.values, everyElement(rate * 10));
       }
       feed.setActive(false);
-      final previous = quotes.sequence;
+      final previous = quotes.ticksReceived;
       t.elapse(const Duration(seconds: 1));
-      expect(quotes.sequence, previous);
-      feed.configure(scenario: Scenario.crossover, rate: 1);
+      expect(quotes.ticksReceived, previous);
+      feed.configure(scenario: MarketScenario.crossover, rate: 1);
       feed.setActive(true);
       t.elapse(const Duration(seconds: 1));
       expect(quotes.latest(Stock.tcs).price < Stock.tcs.close, isTrue);

@@ -4,17 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:zto_trade_clone/app/navigation/app_navigator.dart';
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/domain/usecase/project_portfolio.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
-import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
+import 'package:zto_trade_clone/features/market/data/source/market_feed.dart';
 import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
 import 'package:zto_trade_clone/features/market/presentation/screen/market_page.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_row.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
@@ -76,6 +78,8 @@ void main() {
     providers: [
       RepositoryProvider<MarketRepository>.value(value: market),
       RepositoryProvider<AccountRepository>.value(value: ledger),
+      RepositoryProvider<PlaceOrder>.value(value: PlaceOrder(market, ledger)),
+      RepositoryProvider<MarketNavigator>.value(value: const AppNavigator()),
     ],
     child: MaterialApp(
       theme: tradeTheme(brightness),
@@ -95,7 +99,7 @@ void main() {
       expect(observed.map((q) => q.price.paise), [100, 103]);
       expect(observed.last.previous, const Money(100));
       await sub.cancel();
-      expect(market.listeners, 0);
+      expect(market.activeSubscriptions, 0);
     },
   );
 
@@ -153,7 +157,7 @@ void main() {
       unawaited(sub.cancel());
       unawaited(cubit.close());
       await t.pump();
-      expect(market.listeners, 0);
+      expect(market.activeSubscriptions, 0);
     },
   );
 
@@ -219,7 +223,7 @@ void main() {
     );
     await tester.pumpWidget(rows([Stock.infy]));
     await tester.pump();
-    expect(market.listeners, 1);
+    expect(market.activeSubscriptions, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

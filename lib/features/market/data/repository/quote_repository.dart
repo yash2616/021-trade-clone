@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:zto_trade_clone/core/domain/money.dart';
-import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
+import 'package:zto_trade_clone/features/market/data/source/market_feed.dart';
 import 'package:zto_trade_clone/features/market/data/models/market_tick.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.dart';
 
-class Quotes implements MarketRepository {
+class Quotes implements MarketRepository, MarketDiagnostics {
   Quotes(MarketFeed feed, {DateTime Function() now = DateTime.now}) {
     _book = Map.unmodifiable({
       for (final s in Stock.values) s: Quote.opening(s, now()),
@@ -19,13 +20,13 @@ class Quotes implements MarketRepository {
         stock: s,
         price: tick.price,
         previous: latest(s).price,
-        sequence: ++sequence,
+        sequence: ++_sequence,
         time: now(),
       );
       _book = Map.unmodifiable({..._book, s: q});
       _history[s] = _append(_history[s]!, q.price);
       // Sample once per full rotation so no stock dominates the miniature.
-      if (sequence % Stock.values.length == 0) {
+      if (_sequence % Stock.values.length == 0) {
         _composite = _append(_composite, compositeLevel(_book));
       }
       _symbols[s]!.add(q);
@@ -47,8 +48,12 @@ class Quotes implements MarketRepository {
   @override
   List<int> get composite => _composite;
 
-  int sequence = 0;
-  int listeners = 0;
+  int _sequence = 0;
+  int _listeners = 0;
+  @override
+  int get ticksReceived => _sequence;
+  @override
+  int get activeSubscriptions => _listeners;
   late MarketSnapshot _book;
   late final StreamSubscription<MarketTick> _subscription;
   final _symbols = {
@@ -64,10 +69,10 @@ class Quotes implements MarketRepository {
 
   Stream<T> _replay<T>(T Function() read, Stream<T> stream) =>
       Stream.multi((out) {
-        listeners++;
+        _listeners++;
         final sub = stream.listen(out.addSync, onDone: out.closeSync);
         out.onCancel = () {
-          listeners--;
+          _listeners--;
           return sub.cancel();
         };
         out.addSync(read());

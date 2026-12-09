@@ -2,21 +2,21 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/market_scenario.dart';
 
 import '../core/ui.dart';
-import 'session.dart';
+import 'di/app_dependencies.dart';
 
 class Console extends StatefulWidget {
-  const Console(this.session, {super.key});
-  final Session session;
+  const Console(this.dependencies, {super.key});
+  final AppDependencies dependencies;
   @override
   State<Console> createState() => _ConsoleState();
 }
 
 class _ConsoleState extends State<Console> {
-  late final feed = widget.session.feed;
-  late final quotes = widget.session.quotes;
+  late final feed = widget.dependencies.feedControl;
+  late final stats = widget.dependencies.diagnostics;
   late final Timer timer;
   int rate = 0;
   bool busy = false;
@@ -25,15 +25,17 @@ class _ConsoleState extends State<Console> {
   @override
   void initState() {
     super.initState();
-    var previous = quotes.sequence;
+    var previous = stats.ticksReceived;
     final elapsed = Stopwatch()..start();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(
         () => rate =
-            ((quotes.sequence - previous) * 1000 / elapsed.elapsedMilliseconds)
+            ((stats.ticksReceived - previous) *
+                    1000 /
+                    elapsed.elapsedMilliseconds)
                 .round(),
       );
-      previous = quotes.sequence;
+      previous = stats.ticksReceived;
       elapsed.reset();
     });
   }
@@ -56,7 +58,7 @@ class _ConsoleState extends State<Console> {
     }
     setState(() => busy = true);
     try {
-      await widget.session.account.reset(populate: populate);
+      await widget.dependencies.demoAccount.reset(populate: populate);
       result = populate ? 'Ten positions created.' : 'Demo account reset.';
     } catch (_) {
       result = 'Could not update account. Try again.';
@@ -82,7 +84,7 @@ class _ConsoleState extends State<Console> {
             ],
           ),
           Detail('Ticks / second', '$rate'),
-          Detail('Market listeners', '${quotes.listeners}'),
+          Detail('Market listeners', '${stats.activeSubscriptions}'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Run market feed'),
@@ -93,7 +95,7 @@ class _ConsoleState extends State<Console> {
           const SizedBox(height: 10),
           SegmentedButton<int>(
             segments: [
-              for (final i in [1, 5, 10])
+              for (final i in feed.supportedRates)
                 ButtonSegment(value: i, label: Text('$i×')),
             ],
             selected: {feed.rate},
@@ -105,17 +107,9 @@ class _ConsoleState extends State<Console> {
           Wrap(
             spacing: 6,
             children: [
-              for (final s in Scenario.values)
+              for (final s in MarketScenario.values)
                 ChoiceChip(
-                  label: Text(
-                    const [
-                      'Normal',
-                      'Bull',
-                      'Bear',
-                      'High volatility',
-                      'P&L crossover',
-                    ][s.index],
-                  ),
+                  label: Text(s.label),
                   selected: feed.scenario == s,
                   onSelected: (_) =>
                       setState(() => feed.configure(scenario: s)),
