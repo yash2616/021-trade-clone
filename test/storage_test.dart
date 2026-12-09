@@ -5,7 +5,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
 import 'package:zto_trade_clone/features/trading/data/source/local/account_local_data_source.dart';
@@ -19,10 +21,10 @@ import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.
 void main() {
   sqfliteFfiInit();
   late Directory dir;
-  late SqliteDatabaseService db;
+  late DatabaseService db;
   late SqlAccount account;
   Future<void> open() async {
-    db = await SqliteDatabaseService.open(
+    db = await openAppDatabase(
       databaseFactoryFfi,
       location: '${dir.path}/test.db',
     );
@@ -109,5 +111,68 @@ void main() {
     expect(replay.holdings, hasLength(10));
     await account.reset(populate: false);
     expect(await account.history(), isEmpty);
+  });
+
+  test('damaged rows are skipped instead of blocking launch', () async {
+    final handle = await databaseFactoryFfi.openDatabase('${dir.path}/test.db');
+    await handle.insert('holdings', {
+      'symbol': 'DELISTED',
+      'quantity': 3,
+      'cost': 300,
+    });
+    await handle.insert('orders', {
+      'symbol': 'DELISTED',
+      'side': 'buy',
+      'quantity': 3,
+      'price': 100,
+      'executed': 0,
+      'balance': 0,
+    });
+    await handle.insert('items', {
+      'list_id': 1,
+      'symbol': 'DELISTED',
+      'position': 9,
+    });
+    await close();
+    await open();
+    expect(account.current.holdings, isEmpty);
+    expect(await account.history(), isEmpty);
+    final lists = await SqlLists(WatchlistLocalDataSource(db)).read();
+    expect(lists.single.stocks, [
+      Stock.reliance,
+      Stock.tcs,
+      Stock.infy,
+      Stock.hdfc,
+    ]);
+  });
+
+  test('upgrades run only the new steps and keep existing data', () async {
+    await account.execute(order);
+    await close();
+    final ran = <int>[];
+    final upgrade = [
+      ...appMigrations,
+      Migration(2, 'Add a note column', (db) async {
+        ran.add(2);
+        await db.execute('ALTER TABLE orders ADD COLUMN note TEXT');
+      }),
+    ];
+    Future<DatabaseService> openWith(List<Migration> migrations) =>
+        SqliteDatabaseService.open(
+          databaseFactoryFfi,
+          location: '${dir.path}/test.db',
+          migrations: migrations,
+        );
+    db = await openWith(upgrade);
+    account = await SqlAccount.load(AccountLocalDataSource(db));
+    expect(ran, [2]);
+    expect(await account.history(), hasLength(1));
+    expect(account.current.held(Stock.tcs), Quantity(1));
+    await close();
+    // An older app must refuse a newer file rather than reset its data.
+    await expectLater(openWith(appMigrations), throwsA(isA<DatabaseFailure>()));
+    db = await openWith(upgrade);
+    account = await SqlAccount.load(AccountLocalDataSource(db));
+    expect(ran, [2]);
   });
 }

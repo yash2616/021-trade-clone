@@ -2,20 +2,47 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart' as sql;
 
 import '../contract/database_service.dart';
-import 'schema.dart';
 
 class SqliteDatabaseService extends _Executor implements DatabaseService {
   SqliteDatabaseService._(this._database) : super(_database);
   final sql.Database _database;
 
+  /// Opens or creates the database and brings it up to the newest version
+  /// in [migrations]. A database newer than the app is refused rather than
+  /// reset, so data is never lost by a downgrade.
   static Future<SqliteDatabaseService> open(
     sql.DatabaseFactory factory, {
+    required List<Migration> migrations,
     String? location,
   }) async {
+    if (migrations.isEmpty) throw ArgumentError.value(migrations);
+    final ordered = [...migrations]
+      ..sort((a, b) => a.version.compareTo(b.version));
+    Future<void> run(sql.Database db, int from, int to) async {
+      for (final step in ordered) {
+        if (step.version > from && step.version <= to) {
+          await step.up(_Executor(db));
+        }
+      }
+    }
+
     final file =
         location ?? path.join(await factory.getDatabasesPath(), '021.db');
-    return SqliteDatabaseService._(
-      await factory.openDatabase(file, options: schema),
+    return _run(
+      () async => SqliteDatabaseService._(
+        await factory.openDatabase(
+          file,
+          options: sql.OpenDatabaseOptions(
+            version: ordered.last.version,
+            onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+            onCreate: (db, version) => run(db, 0, version),
+            onUpgrade: run,
+            onDowngrade: (_, from, to) => throw DatabaseFailure(
+              StateError('Database version $from is newer than this app ($to)'),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -61,12 +88,18 @@ class _Executor implements DatabaseExecutor {
   @override
   Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) =>
       _run(() => _executor.delete(table, where: where, whereArgs: whereArgs));
+
+  @override
+  Future<void> execute(String sql) => _run(() => _executor.execute(sql));
 }
 
 Future<T> _run<T>(Future<T> Function() action) async {
   try {
     return await action();
   } on sql.DatabaseException catch (error) {
-    throw DatabaseFailure(error);
+    throw DatabaseFailure(
+      error,
+      uniqueViolation: error.isUniqueConstraintError(),
+    );
   }
 }

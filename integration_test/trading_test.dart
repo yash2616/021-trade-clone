@@ -7,7 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:zto_trade_clone/app/app.dart';
 import 'package:zto_trade_clone/app/session.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
-import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 void main() {
@@ -23,7 +23,7 @@ void main() {
       final file = path.join(await getDatabasesPath(), 'walkthrough-test.db');
       await deleteDatabase(file);
       var session = await Session.open(
-        await SqliteDatabaseService.open(databaseFactory, location: file),
+        await openAppDatabase(databaseFactory, location: file),
       );
       Future<void> pause([int seconds = 2]) async {
         await t.pump(Duration(milliseconds: demo ? seconds * 1000 : 550));
@@ -178,7 +178,7 @@ void main() {
       final before = session.account.current;
       await close();
       session = await Session.open(
-        await SqliteDatabaseService.open(databaseFactory, location: file),
+        await openAppDatabase(databaseFactory, location: file),
       );
       await launch();
       await nav('Holdings');

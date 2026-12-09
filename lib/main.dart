@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/core/services/analytics/implementation/analytics_hub.dart';
 import 'package:zto_trade_clone/core/services/analytics/implementation/provider_adapters.dart';
-import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/app/database.dart';
 
 import 'app/app.dart';
 import 'app/session.dart';
@@ -23,7 +23,7 @@ class Bootstrap extends StatefulWidget {
 
 class _BootstrapState extends State<Bootstrap> {
   static Future<Session> _open() async => Session.open(
-    await SqliteDatabaseService.open(databaseFactory),
+    await openAppDatabase(databaseFactory),
     analytics: AnalyticsHub([
       if (kDebugMode) ConsoleAnalyticsProvider(debugPrint),
     ]),

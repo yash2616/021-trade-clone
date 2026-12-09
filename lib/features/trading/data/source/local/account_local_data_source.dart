@@ -17,7 +17,7 @@ class AccountLocalDataSource {
   Future<List<Receipt>> history() async => (await _database.query(
     'orders',
     orderBy: 'id DESC',
-  )).map(decodeReceipt).toList();
+  )).map(decodeReceipt).nonNulls.toList();
 }
 
 class AccountTransaction {
@@ -26,7 +26,7 @@ class AccountTransaction {
 
   Future<TradingAccount> read() async {
     final balance = Money((await _tx.query('wallet')).single['balance'] as int);
-    final holdings = (await _tx.query('holdings')).map(decodeHolding);
+    final holdings = (await _tx.query('holdings')).map(decodeHolding).nonNulls;
     return TradingAccount(balance, {for (final h in holdings) h.stock: h});
   }
 

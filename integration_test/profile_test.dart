@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/app/app.dart';
 import 'package:zto_trade_clone/app/session.dart';
-import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/app/database.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
@@ -16,10 +16,7 @@ void main() {
   const seconds = int.fromEnvironment('BENCH_SECONDS', defaultValue: 60);
   testWidgets('scroll ten live holdings at three tick rates', (t) async {
     final session = await Session.open(
-      await SqliteDatabaseService.open(
-        databaseFactory,
-        location: inMemoryDatabasePath,
-      ),
+      await openAppDatabase(databaseFactory, location: inMemoryDatabasePath),
     );
     await session.account.reset(populate: true);
     await t.pumpWidget(TradeApp(session));
