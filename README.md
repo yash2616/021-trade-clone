@@ -4,7 +4,7 @@ A Flutter paper-trading app for Android and iOS. Start with ₹10,00,000 in virt
 
 ![021 Trade on iPhone, showing the Market, Watchlists, Market Order and Holdings screens](docs/screens/showcase.png)
 
-[Market](docs/screens/market.png) · [Watchlists](docs/screens/watchlists.png) · [Order ticket](docs/screens/ticket.png) · [Holdings](docs/screens/holdings.png) · [Receipt](docs/screens/receipt.png)
+[Market](docs/screens/market.png) · [Dark theme](docs/screens/market-dark.png) · [Watchlists](docs/screens/watchlists.png) · [Order ticket](docs/screens/ticket.png) · [Holdings](docs/screens/holdings.png) · [Receipt](docs/screens/receipt.png)
 
 **Walkthrough** — The separate submission attachment `021-Trade-walkthrough.mp4` runs for 3 minutes 13 seconds and shows stock discovery, watchlist editing, rejected and filled orders, portfolio updates, a database reopen and the developer console.
 
