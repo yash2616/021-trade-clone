@@ -1,15 +1,27 @@
-import 'package:sqflite/sqflite.dart';
-
-import '../core/database.dart';
-import '../features/market/data/quotes.dart';
-import '../features/trading/data/sql_account.dart';
-import '../features/watchlist/data/sql_lists.dart';
-import '../features/watchlist/domain/watchlist.dart';
+import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
+import 'package:zto_trade_clone/core/services/analytics/implementation/analytics_hub.dart';
+import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
+import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
+import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
+import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
+import 'package:zto_trade_clone/features/trading/data/source/local/account_local_data_source.dart';
+import 'package:zto_trade_clone/features/watchlist/data/repository/sql_watchlist_repository.dart';
+import 'package:zto_trade_clone/features/watchlist/data/source/local/watchlist_local_data_source.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
 
 class Session {
-  Session._(this.db, this.account, this.lists, this.initial, this.feed)
-    : quotes = Quotes(feed);
-  final Database db;
+  Session._(
+    this.db,
+    this.account,
+    this.lists,
+    this.initial,
+    this.feed,
+    this.analytics,
+  ) : quotes = Quotes(feed) {
+    feed.simulateOpen();
+  }
+  final DatabaseService db;
+  final AnalyticsService analytics;
   final SqlAccount account;
   final SqlLists lists;
   final List<Watchlist> initial;
@@ -17,18 +29,18 @@ class Session {
   final Quotes quotes;
 
   static Future<Session> open(
-    DatabaseFactory factory, {
-    String? location,
+    DatabaseService db, {
+    AnalyticsService? analytics,
   }) async {
-    final db = await openStore(factory, location: location);
     try {
-      final lists = SqlLists(db);
+      final lists = SqlLists(WatchlistLocalDataSource(db));
       return Session._(
         db,
-        await SqlAccount.load(db),
+        await SqlAccount.load(AccountLocalDataSource(db)),
         lists,
         await lists.read(),
         MockMarketFeed(),
+        analytics ?? AnalyticsHub(const []),
       );
     } catch (_) {
       await db.close();

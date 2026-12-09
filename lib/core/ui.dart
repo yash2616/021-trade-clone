@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../features/market/domain/market.dart';
+import '../features/market/domain/entity/stock.dart';
 
-const mint = Color(0xff98f5c6);
-const ink = Color(0xff073e37);
+const mint = Color(0xff6bf1c1);
+const ink = Color(0xff211e4a);
 const digits = TextStyle(
   fontFeatures: [FontFeature.tabularFigures()],
   fontWeight: FontWeight.w600,
 );
 const section = TextStyle(
-  fontSize: 12,
-  letterSpacing: 1.15,
+  fontSize: 11,
+  letterSpacing: 1.2,
   fontWeight: FontWeight.w700,
 );
 const title = TextStyle(
@@ -23,27 +23,52 @@ ThemeData tradeTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: ink, brightness: brightness)
       .copyWith(
-        primary: dark ? mint : const Color(0xff006354),
+        primary: dark ? const Color(0xffbeb4ff) : const Color(0xff5343d9),
         onPrimary: dark ? ink : Colors.white,
-        surface: dark ? const Color(0xff111b1b) : Colors.white,
-        onSurface: dark ? const Color(0xffedf6f3) : const Color(0xff142827),
+        surface: dark ? const Color(0xff10111b) : Colors.white,
+        onSurface: dark ? const Color(0xfff5f5ff) : const Color(0xff171828),
         onSurfaceVariant: dark
-            ? const Color(0xffb1c3c1)
-            : const Color(0xff566b69),
+            ? const Color(0xffb1b4cc)
+            : const Color(0xff656a81),
         outlineVariant: dark
-            ? const Color(0xff2a3937)
-            : const Color(0xffe3ebe9),
+            ? const Color(0xff292b3b)
+            : const Color(0xffe9eaf2),
       );
   return ThemeData(
+    fontFamily: 'Inter',
     colorScheme: scheme,
+    chipTheme: ChipThemeData(
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      selectedColor: scheme.primary,
+      backgroundColor: scheme.surfaceContainerLow,
+      labelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+    ),
+    dialogTheme: DialogThemeData(backgroundColor: scheme.surface),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: scheme.surface),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+
     scaffoldBackgroundColor: scheme.surface,
     appBarTheme: AppBarThemeData(
       centerTitle: false,
       backgroundColor: scheme.surface,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontSize: 24,
-        letterSpacing: -.7,
+        fontFamily: 'Inter',
+        fontSize: 26,
+        letterSpacing: -1.0,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
       ),
@@ -54,16 +79,38 @@ ThemeData tradeTheme(Brightness brightness) {
       thickness: 1,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 70,
+      height: 66,
       backgroundColor: scheme.surface,
-      indicatorColor: scheme.primary.withValues(alpha: .14),
+      indicatorColor: scheme.primary.withValues(alpha: .1),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+          size: 23,
+        ),
+      ),
       elevation: 0,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 50),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
@@ -74,41 +121,75 @@ ThemeData tradeTheme(Brightness brightness) {
 
 extension Palette on BuildContext {
   ColorScheme get colors => Theme.of(this).colorScheme;
+  Color get quiet => colors.brightness == Brightness.dark
+      ? const Color(0xff1b1d2c)
+      : const Color(0xfff5f6fb);
   Color move(int delta) => delta == 0
       ? colors.onSurfaceVariant
       : delta > 0
-      ? (colors.brightness == Brightness.dark ? mint : const Color(0xff00744c))
+      ? (colors.brightness == Brightness.dark ? mint : const Color(0xff007353))
       : (colors.brightness == Brightness.dark
             ? const Color(0xffff998d)
-            : const Color(0xffbc343c));
+            : const Color(0xffc2384c));
 }
 
 class BadgeMark extends StatelessWidget {
-  const BadgeMark(this.stock, {super.key});
+  const BadgeMark(this.stock, {super.key, this.size = 40});
   final Stock stock;
+  final double size;
   @override
   Widget build(BuildContext context) {
-    final color = const [
-      Color(0xff2756bb),
-      Color(0xff7a3bc4),
-      Color(0xff007783),
-      Color(0xffa73738),
-      Color(0xffa35412),
-    ][stock.index % 5];
+    final (icon, color) = const [
+      (Icons.local_fire_department_rounded, Color(0xffac6c12)),
+      (Icons.code_rounded, Color(0xff834acd)),
+      (Icons.layers_rounded, Color(0xff236cbb)),
+      (Icons.account_balance_rounded, Color(0xff30549b)),
+      (Icons.account_balance_rounded, Color(0xffb55422)),
+      (Icons.key_rounded, Color(0xff087aa9)),
+      (Icons.eco_rounded, Color(0xff187053)),
+      (Icons.apartment_rounded, Color(0xff275cb7)),
+      (Icons.cell_tower_rounded, Color(0xffc12d44)),
+      (Icons.account_balance_rounded, Color(0xff9a305c)),
+    ][stock.index];
+    final dark = context.colors.brightness == Brightness.dark;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: dark ? .24 : .095),
+          borderRadius: BorderRadius.circular(size * .33),
+        ),
+        child: Icon(
+          icon,
+          size: size * .57,
+          color: dark ? Color.lerp(color, Colors.white, .5) : color,
+        ),
+      ),
+    );
+  }
+}
+
+class ChangeTag extends StatelessWidget {
+  const ChangeTag(this.text, this.delta, {super.key});
+  final String text;
+  final int delta;
+  @override
+  Widget build(BuildContext context) {
+    final color = context.move(delta);
     return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: .12), Colors.white),
-        borderRadius: BorderRadius.circular(12),
+        color: color.withValues(alpha: .095),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        stock.symbol.substring(0, 2),
-        style: TextStyle(
-          fontWeight: FontWeight.w800,
+        text,
+        style: digits.copyWith(
+          fontSize: 12,
           color: color,
-          fontSize: 14,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -122,10 +203,14 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
-      color: ink,
+      gradient: const LinearGradient(
+        colors: [Color(0xff1b193c), Color(0xff30295f), Color(0xff413382)],
+        begin: Alignment.bottomLeft,
+        end: Alignment.topRight,
+      ),
       borderRadius: BorderRadius.circular(20),
     ),
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(18),
     child: DefaultTextStyle.merge(
       style: const TextStyle(color: Colors.white),
       child: child,
@@ -148,8 +233,9 @@ class Detail extends StatelessWidget {
             style: TextStyle(color: context.colors.onSurfaceVariant),
           ),
         ),
-        Flexible(
+        Expanded(
           child: FittedBox(
+            alignment: Alignment.centerRight,
             fit: BoxFit.scaleDown,
             child: Text(
               value,
@@ -174,7 +260,15 @@ class Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 44, color: context.colors.primary),
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.colors.primary.withValues(alpha: .09),
+            ),
+            child: Icon(icon, size: 38, color: context.colors.primary),
+          ),
           const SizedBox(height: 16),
           Text(heading, style: title, textAlign: TextAlign.center),
           const SizedBox(height: 6),

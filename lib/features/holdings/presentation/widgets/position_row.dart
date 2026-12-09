@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
+import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+
+class PositionRow extends StatelessWidget {
+  const PositionRow(this.stock, {super.key});
+  final Stock stock;
+  @override
+  Widget build(
+    BuildContext context,
+  ) => BlocSelector<PortfolioCubit, PortfolioSnapshot, Position?>(
+    selector: (s) => s.rows[stock],
+    builder: (c, row) {
+      if (row == null) return const SizedBox.shrink();
+      final h = row.holding;
+      final color = c.move(row.profit);
+      final small = digits.copyWith(
+        color: c.colors.onSurfaceVariant,
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+      );
+      return InkWell(
+        onTap: () => openTicket(c, stock, side: Side.sell),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            children: [
+              const Divider(),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            BadgeMark(stock, size: 26),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  stock.symbol,
+                                  style: title.copyWith(fontSize: 15),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        FittedBox(
+                          child: Text(
+                            '${h.quantity} × ${Money(roundedRatio(h.cost, 1, h.quantity)).formatted} avg',
+                            style: small,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        FittedBox(
+                          child: Text(
+                            'LTP  ${Money(row.price).formatted}',
+                            style: small,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        FittedBox(
+                          child: Text(
+                            Money(row.profit).signed,
+                            style: digits.copyWith(color: color, fontSize: 16),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        ChangeTag(percent(row.profit, h.cost), row.profit),
+                        const SizedBox(height: 5),
+                        FittedBox(
+                          child: Text(
+                            'Value  ${Money(row.value).formatted}',
+                            style: small,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

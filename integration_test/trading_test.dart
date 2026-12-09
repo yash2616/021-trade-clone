@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
+
 import 'package:zto_trade_clone/app/app.dart';
 import 'package:zto_trade_clone/app/session.dart';
-import 'package:zto_trade_clone/features/market/domain/market.dart';
+import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +21,9 @@ void main() {
       addTearDown(t.testTextInput.unregister);
       final file = path.join(await getDatabasesPath(), 'walkthrough-test.db');
       await deleteDatabase(file);
-      var session = await Session.open(databaseFactory, location: file);
+      var session = await Session.open(
+        await SqliteDatabaseService.open(databaseFactory, location: file),
+      );
       Future<void> pause([int seconds = 2]) async {
         await t.pump(Duration(milliseconds: demo ? seconds * 1000 : 550));
       }
@@ -95,6 +99,20 @@ void main() {
 
       await launch();
       await shot('market');
+      await tap(find.text('Gainers'));
+      await tap(find.text('All stocks'));
+      await tap(find.byTooltip('Search stocks'));
+      await t.enterText(find.byType(TextField), 'Infosys');
+      await pause();
+      await tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('INFY'),
+        ),
+      );
+      expect(find.text('Market order'), findsOneWidget);
+      expect(find.text('Infosys'), findsOneWidget);
+      await tap(find.byTooltip('Back'));
       await t.fling(find.byType(Scrollable).first, const Offset(0, -330), 800);
       await pause();
       await nav('Watchlists');
@@ -109,10 +127,11 @@ void main() {
       await tap(find.text('Save'));
       expect(find.text('Long term'), findsOneWidget);
       await tap(find.text('Add stocks'));
-      for (final symbol in ['RELIANCE', 'TCS', 'INFY']) {
+      for (final symbol in ['RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'ITC']) {
         await tap(find.text(symbol));
       }
       await tap(find.text('Apply'));
+      await tap(find.text('Edit'));
       await t.timedDrag(
         find.byIcon(Icons.drag_indicator).first,
         const Offset(0, 105),
@@ -120,10 +139,11 @@ void main() {
       );
       await pause();
       await tap(find.byTooltip('Remove INFY'));
-      await pause(5);
+      await tap(find.text('Done'));
+      await pause(4);
       await shot('watchlists');
       final saved = (await session.lists.read()).last;
-      expect(saved.stocks, [Stock.tcs, Stock.reliance]);
+      expect(saved.stocks, [Stock.tcs, Stock.reliance, Stock.hdfc, Stock.itc]);
       await tap(find.text('RELIANCE'));
       await quantity('99999');
       expect(t.widget<FilledButton>(submit).onPressed, isNull);
@@ -156,7 +176,9 @@ void main() {
       await shot('history');
       final before = session.account.current;
       await close();
-      session = await Session.open(databaseFactory, location: file);
+      session = await Session.open(
+        await SqliteDatabaseService.open(databaseFactory, location: file),
+      );
       await launch();
       await nav('Holdings');
       expect(session.account.current.balance, before.balance);

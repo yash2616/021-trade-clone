@@ -3,13 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zto_trade_clone/features/market/data/quotes.dart';
-import 'package:zto_trade_clone/features/market/domain/market.dart';
-import 'package:zto_trade_clone/features/market/presentation/market_page.dart';
-import 'package:zto_trade_clone/features/trading/domain/trading.dart';
-import 'package:zto_trade_clone/features/holdings/domain/portfolio.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/holdings.dart';
+
 import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
+import 'package:zto_trade_clone/features/holdings/domain/usecase/project_portfolio.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
+import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
+import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
+import 'package:zto_trade_clone/features/market/presentation/screen/market_page.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_row.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
+import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
+import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
 
 class ManualFeed implements MarketFeed {
   final source = StreamController<({Stock stock, int price})>.broadcast(
@@ -153,10 +163,10 @@ void main() {
       ));
     }
     feed.tick(Stock.tcs, Stock.tcs.close + 1);
-    final before = PortfolioSnapshot.project(ledger.current, market.snapshot);
+    final before = projectPortfolio(ledger.current, market.snapshot);
     expect(before.ranking.symbols.first, Stock.tcs);
     feed.tick(Stock.infy, Stock.infy.close + 2);
-    final after = PortfolioSnapshot.project(
+    final after = projectPortfolio(
       ledger.current,
       market.snapshot,
       previous: before,
@@ -170,7 +180,7 @@ void main() {
     );
     expect(after.totals.value - after.totals.invested, after.totals.profit);
     expect(
-      PortfolioSnapshot.project(
+      projectPortfolio(
         ledger.current,
         market.snapshot,
         sort: SortBy.value,

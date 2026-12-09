@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
+
+import 'package:zto_trade_clone/core/services/analytics/implementation/analytics_hub.dart';
+import 'package:zto_trade_clone/core/services/analytics/implementation/provider_adapters.dart';
+import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
 
 import 'app/app.dart';
 import 'app/session.dart';
@@ -17,7 +22,14 @@ class Bootstrap extends StatefulWidget {
 }
 
 class _BootstrapState extends State<Bootstrap> {
-  Future<Session> session = Session.open(databaseFactory);
+  static Future<Session> _open() async => Session.open(
+    await SqliteDatabaseService.open(databaseFactory),
+    analytics: AnalyticsHub([
+      if (kDebugMode) ConsoleAnalyticsProvider(debugPrint),
+    ]),
+  );
+
+  Future<Session> session = _open();
   @override
   void dispose() {
     session.then((s) => s.dispose(), onError: (_) {});
@@ -40,8 +52,7 @@ class _BootstrapState extends State<Bootstrap> {
                   'Unable to open local storage',
                   'Your existing data has not been reset.',
                   action: FilledButton(
-                    onPressed: () =>
-                        setState(() => session = Session.open(databaseFactory)),
+                    onPressed: () => setState(() => session = _open()),
                     child: const Text('Retry'),
                   ),
                 )

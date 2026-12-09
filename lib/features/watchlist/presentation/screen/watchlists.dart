@@ -1,0 +1,319 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_row.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.dart';
+import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_bloc.dart';
+import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_event.dart';
+import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_state.dart';
+
+import '../widgets/stock_picker.dart';
+
+class Watchlists extends StatefulWidget {
+  const Watchlists({super.key});
+  @override
+  State<Watchlists> createState() => _WatchlistsState();
+}
+
+class _WatchlistsState extends State<Watchlists> {
+  int? editingId;
+  final tabs = ScrollController();
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _name(BuildContext context, [Watchlist? list]) async {
+    final bloc = context.read<ListsBloc>();
+    var value = list?.name ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, refresh) {
+          final duplicate = bloc.state.lists.any(
+            (l) =>
+                l.id != list?.id &&
+                l.name.toLowerCase() == value.trim().toLowerCase(),
+          );
+          final valid = value.trim().isNotEmpty && !duplicate;
+          return AlertDialog(
+            title: Text(list == null ? 'New watchlist' : 'Rename watchlist'),
+            content: TextFormField(
+              autofocus: true,
+              initialValue: list?.name,
+              maxLength: 30,
+              onChanged: (v) => refresh(() => value = v),
+              decoration: InputDecoration(
+                labelText: 'Watchlist name',
+                errorText: duplicate ? 'Name already in use' : null,
+              ),
+              onFieldSubmitted: (_) {
+                if (valid) Navigator.pop(c, value.trim());
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: valid ? () => Navigator.pop(c, value.trim()) : null,
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (result != null && !bloc.isClosed) {
+      bloc.add(EditList(NameList(list?.id ?? 0, result)));
+    }
+  }
+
+  Future<void> _pick(BuildContext context, Watchlist list) async {
+    final result = await pickStocks(context, list.stocks);
+    if (result != null && context.mounted) {
+      context.read<ListsBloc>().add(EditList(SetStocks(list.id, result)));
+    }
+  }
+
+  void _remove(BuildContext context, Watchlist list, Stock s) {
+    final bloc = context.read<ListsBloc>();
+    final index = list.stocks.indexOf(s);
+    bloc.add(EditList(SetStocks(list.id, [...list.stocks]..remove(s))));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text('${s.symbol} removed'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              final current = bloc.state.lists
+                  .where((l) => l.id == list.id)
+                  .firstOrNull;
+              if (current == null || current.stocks.contains(s)) return;
+              bloc.add(
+                EditList(
+                  SetStocks(
+                    list.id,
+                    [...current.stocks]
+                      ..insert(index.clamp(0, current.stocks.length), s),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => BlocConsumer<ListsBloc, ListState>(
+    listener: (context, state) {
+      if (editingId != null &&
+          (state.selected != editingId ||
+              state.lists
+                      .where((l) => l.id == editingId)
+                      .firstOrNull
+                      ?.stocks
+                      .isEmpty ==
+                  true)) {
+        setState(() => editingId = null);
+      }
+      if (state.lists.isNotEmpty &&
+          state.lists.last.id == state.selected &&
+          !state.busy) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (tabs.hasClients && tabs.position.maxScrollExtent > 0) {
+            tabs.animateTo(
+              tabs.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      }
+      if (state.error != null) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(state.error!)));
+      }
+    },
+    builder: (context, state) {
+      final bloc = context.read<ListsBloc>();
+      final list = state.lists.where((l) => l.id == state.selected).firstOrNull;
+      if (list == null) {
+        return Empty(
+          Icons.bookmarks_outlined,
+          'Your watchlists',
+          'Group stocks to follow them together.',
+          action: FilledButton(
+            onPressed: state.busy ? null : () => _name(context),
+            child: const Text('New watchlist'),
+          ),
+        );
+      }
+      final editing = editingId == list.id;
+      return IgnorePointer(
+        ignoring: state.busy,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: tabs,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Row(
+                      children: [
+                        for (final item in state.lists)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              showCheckmark: false,
+                              label: Text(
+                                item.name,
+                                style: TextStyle(
+                                  color: item.id == list.id
+                                      ? context.colors.onPrimary
+                                      : context.colors.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              selected: item.id == list.id,
+                              onSelected: (_) => bloc.add(SelectList(item.id)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'New watchlist',
+                  onPressed: () => _name(context),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (v) async {
+                    if (v == 'rename') {
+                      _name(context, list);
+                      return;
+                    }
+                    if (await confirm(
+                          context,
+                          'Delete ${list.name}?',
+                          'This will remove the list and its stocks. Your holdings are unaffected.',
+                          'Delete',
+                        ) &&
+                        !bloc.isClosed) {
+                      bloc.add(EditList(DeleteList(list.id)));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'rename', child: Text('Rename')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      editing
+                          ? 'Drag to reorder'
+                          : '${list.stocks.length} ${list.stocks.length == 1 ? 'stock' : 'stocks'}',
+                      style: title.copyWith(fontSize: 16),
+                    ),
+                  ),
+                  if (list.stocks.isNotEmpty) ...[
+                    if (!editing)
+                      TextButton.icon(
+                        onPressed: () => _pick(context, list),
+                        icon: const Icon(Icons.add_rounded, size: 19),
+                        label: const Text('Stocks'),
+                      ),
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => editingId = editing ? null : list.id),
+                      child: Text(editing ? 'Done' : 'Edit'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Divider(),
+            Expanded(
+              child: list.stocks.isEmpty
+                  ? Empty(
+                      Icons.playlist_add,
+                      'Nothing here yet',
+                      'Choose stocks to follow their live prices.',
+                      action: FilledButton(
+                        onPressed: () => _pick(context, list),
+                        child: const Text('Add stocks'),
+                      ),
+                    )
+                  : !editing
+                  ? ListView.builder(
+                      key: PageStorageKey('watch-${list.id}'),
+                      itemCount: list.stocks.length,
+                      itemBuilder: (_, i) => StockRow(
+                        list.stocks[i],
+                        key: ValueKey((list.id, list.stocks[i])),
+                      ),
+                    )
+                  : ReorderableListView.builder(
+                      key: ValueKey(list.id),
+                      buildDefaultDragHandles: false,
+                      itemCount: list.stocks.length,
+                      onReorderStart: (_) => HapticFeedback.selectionClick(),
+                      onReorderItem: (from, to) {
+                        final stocks = [...list.stocks];
+                        final moved = stocks.removeAt(from);
+                        stocks.insert(to, moved);
+                        bloc.add(EditList(SetStocks(list.id, stocks)));
+                      },
+                      itemBuilder: (c, index) {
+                        final s = list.stocks[index];
+                        return StockRow(
+                          s,
+                          key: ValueKey((list.id, s)),
+                          leading: ReorderableDragStartListener(
+                            index: index,
+                            child: const SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(Icons.drag_indicator, size: 20),
+                            ),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove ${s.symbol}',
+                            icon: Icon(
+                              Icons.remove_circle_outline,
+                              size: 21,
+                              color: context.colors.error,
+                            ),
+                            onPressed: () => _remove(context, list, s),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}

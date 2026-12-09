@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
+
 import '../core/ui.dart';
-import '../features/market/data/quotes.dart';
 import 'session.dart';
 
 class Console extends StatefulWidget {

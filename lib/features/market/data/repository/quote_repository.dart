@@ -1,0 +1,95 @@
+import 'dart:async';
+
+import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
+import 'package:zto_trade_clone/features/market/data/models/market_tick.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
+import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.dart';
+
+class Quotes implements MarketRepository {
+  Quotes(MarketFeed feed, {DateTime Function() now = DateTime.now}) {
+    _book = Map.unmodifiable({
+      for (final s in Stock.values)
+        s: (
+          stock: s,
+          price: s.close,
+          previous: s.close,
+          sequence: 0,
+          time: now(),
+        ),
+    });
+    _subscription = feed.ticks.listen((tick) {
+      final s = tick.stock;
+      final q = (
+        stock: s,
+        price: tick.price,
+        previous: latest(s).price,
+        sequence: ++sequence,
+        time: now(),
+      );
+      _book = Map.unmodifiable({..._book, s: q});
+      _history[s] = _append(_history[s]!, q.price);
+      // Sample once per full rotation so no stock dominates the miniature.
+      if (sequence % Stock.values.length == 0) {
+        _composite = _append(_composite, compositeLevel(_book));
+      }
+      _symbols[s]!.add(q);
+      _all.add(_book);
+    });
+  }
+
+  final _history = {
+    for (final s in Stock.values) s: <int>[s.close],
+  };
+  List<int> _composite = const [100000];
+
+  List<int> _append(List<int> old, int value) =>
+      List<int>.unmodifiable([...old.skip(old.length >= 48 ? 1 : 0), value]);
+
+  @override
+  List<int> recent(Stock stock) => _history[stock]!;
+
+  @override
+  List<int> get composite => _composite;
+
+  int sequence = 0;
+  int listeners = 0;
+  late MarketSnapshot _book;
+  late final StreamSubscription<MarketTick> _subscription;
+  final _symbols = {
+    for (final s in Stock.values)
+      s: StreamController<Quote>.broadcast(sync: true),
+  };
+  final _all = StreamController<MarketSnapshot>.broadcast(sync: true);
+
+  @override
+  Quote latest(Stock stock) => _book[stock]!;
+  @override
+  MarketSnapshot get snapshot => _book;
+
+  Stream<T> _replay<T>(T Function() read, Stream<T> stream) =>
+      Stream.multi((out) {
+        listeners++;
+        final sub = stream.listen(out.addSync, onDone: out.closeSync);
+        out.onCancel = () {
+          listeners--;
+          return sub.cancel();
+        };
+        out.addSync(read());
+      });
+
+  @override
+  Stream<Quote> watch(Stock stock) =>
+      _replay(() => latest(stock), _symbols[stock]!.stream);
+  @override
+  Stream<MarketSnapshot> watchMarket() => _replay(() => snapshot, _all.stream);
+
+  Future<void> dispose() async {
+    await _subscription.cancel();
+    for (final controller in _symbols.values) {
+      await controller.close();
+    }
+    await _all.close();
+  }
+}

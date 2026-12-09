@@ -2,21 +2,29 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:zto_trade_clone/core/database.dart';
-import 'package:zto_trade_clone/features/market/domain/market.dart';
-import 'package:zto_trade_clone/features/trading/data/sql_account.dart';
-import 'package:zto_trade_clone/features/trading/domain/trading.dart';
-import 'package:zto_trade_clone/features/watchlist/data/sql_lists.dart';
-import 'package:zto_trade_clone/features/watchlist/domain/watchlist.dart';
+
+import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
+import 'package:zto_trade_clone/features/trading/data/source/local/account_local_data_source.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
+import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
+import 'package:zto_trade_clone/features/watchlist/data/repository/sql_watchlist_repository.dart';
+import 'package:zto_trade_clone/features/watchlist/data/source/local/watchlist_local_data_source.dart';
+import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.dart';
 
 void main() {
   sqfliteFfiInit();
   late Directory dir;
-  late Database db;
+  late SqliteDatabaseService db;
   late SqlAccount account;
   Future<void> open() async {
-    db = await openStore(databaseFactoryFfi, location: '${dir.path}/test.db');
-    account = await SqlAccount.load(db);
+    db = await SqliteDatabaseService.open(
+      databaseFactoryFfi,
+      location: '${dir.path}/test.db',
+    );
+    account = await SqlAccount.load(AccountLocalDataSource(db));
   }
 
   Future<void> close() async {
@@ -51,7 +59,8 @@ void main() {
   });
 
   test('order insert failure rolls back both wallet and inventory', () async {
-    await db.execute(
+    final handle = await databaseFactoryFfi.openDatabase('${dir.path}/test.db');
+    await handle.execute(
       "CREATE TRIGGER fail BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'injected'); END",
     );
     await expectLater(account.execute(order), throwsA(TradeFailure.storage));
@@ -66,14 +75,14 @@ void main() {
   test(
     'watchlists preserve order, membership and deletion across launches',
     () async {
-      final lists = SqlLists(db);
+      final lists = SqlLists(WatchlistLocalDataSource(db));
       await lists.apply(const NameList(0, 'Second'));
       await lists.apply(const NameList(1, 'First'));
       await lists.apply(const SetStocks(2, [Stock.tcs]));
       await lists.apply(const SetStocks(1, [Stock.infy, Stock.tcs]));
       await close();
       await open();
-      final restored = SqlLists(db);
+      final restored = SqlLists(WatchlistLocalDataSource(db));
       final rows = await restored.read();
       expect(rows.first.name, 'First');
       expect(rows.first.stocks, [Stock.infy, Stock.tcs]);
@@ -82,7 +91,7 @@ void main() {
       await restored.apply(const DeleteList(2));
       await close();
       await open();
-      expect(await SqlLists(db).read(), isEmpty);
+      expect(await SqlLists(WatchlistLocalDataSource(db)).read(), isEmpty);
       expect(await db.query('items'), isEmpty);
     },
   );

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zto_trade_clone/features/market/data/quotes.dart';
-import 'package:zto_trade_clone/features/market/domain/market.dart';
+
+import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
+import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 void main() {
   test(
