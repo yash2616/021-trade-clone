@@ -18,14 +18,14 @@ A Flutter paper-trading app for Android and iOS. Start with ₹10,00,000 in virt
 
 ## Run
 
-Use Flutter stable with Dart 3.13.1 or newer and a configured Android or iOS device. The project was developed with Flutter 3.47.1. No credentials, backend, code generation or FVM configuration are needed.
+Use Flutter stable with Dart 3.13.1 or newer. The app runs on Android, iOS and macOS, so a Mac with no simulator or phone attached can still run it as a desktop app. The project was developed with Flutter 3.47.1. No credentials, backend, code generation or FVM configuration are needed.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-If multiple devices are connected, choose a mobile target. The generated web scaffold is outside the supported targets. The app follows the system theme and reduced-motion preference.
+If several devices are connected, `flutter run` asks which one to use. There is no web target: SQLite storage needs a native platform, so the web scaffold was removed to stop `flutter run` from picking Chrome. The app follows the system theme and reduced-motion preference.
 
 ## Try the four features
 
