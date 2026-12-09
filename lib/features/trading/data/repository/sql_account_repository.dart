@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/core/domain/result.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
@@ -32,16 +33,19 @@ class SqlAccount implements AccountRepository, DemoAccount {
   }
 
   @override
-  Future<Receipt> execute(Order order) async {
+  Future<Result<Receipt, TradeFailure>> execute(Order order) async {
     try {
       final (next, receipt) = await _storage.transaction((tx) async {
         final next = (await tx.read()).execute(order);
         return (next, await tx.save(order, next));
       });
       _publish(next);
-      return receipt;
+      return Ok(receipt);
+    } on TradeFailure catch (failure) {
+      // Raised inside the transaction, which has already rolled back.
+      return Err(failure);
     } on DatabaseFailure {
-      throw TradeFailure.storage;
+      return const Err(TradeFailure.storage);
     }
   }
 

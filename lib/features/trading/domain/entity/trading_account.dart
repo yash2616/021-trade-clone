@@ -45,23 +45,35 @@ final class TradingAccount extends Equatable {
     return TradingAccount(buy ? balance - value : balance + value, positions);
   }
 
-  TradeFailure? validate(Order order) {
-    if (!order.price.isPositive || order.price > maximumPrice) {
-      return TradeFailure.price;
-    }
-    if (order.side == Side.buy) {
-      if (order.quantity.shares > balance.countOf(order.price)) {
-        return TradeFailure.funds;
-      }
-      if (held(order.stock).shares + order.quantity.shares > Quantity.maximum) {
+  TradeFailure? validate(Order order) =>
+      check(order.stock, order.side, order.quantity, order.price);
+
+  /// Why an order of [quantity] [stock] at [price] would be rejected, or
+  /// `null` if this account can fill it.
+  TradeFailure? check(Stock stock, Side side, Quantity quantity, Money price) {
+    if (!price.isPositive || price > maximumPrice) return TradeFailure.price;
+    if (quantity.isZero) return TradeFailure.quantity;
+    if (side == Side.buy) {
+      if (quantity.shares > balance.countOf(price)) return TradeFailure.funds;
+      if (held(stock).shares + quantity.shares > Quantity.maximum) {
         return TradeFailure.limit;
       }
     } else {
-      if (order.quantity > held(order.stock)) return TradeFailure.shares;
-      if (balance > _maximumBalance - order.value) return TradeFailure.limit;
+      if (quantity > held(stock)) return TradeFailure.shares;
+      if (balance > _maximumBalance - price * quantity) {
+        return TradeFailure.limit;
+      }
     }
     return null;
   }
+
+  /// The most shares of [stock] this account can buy at [price], or sell.
+  Quantity maximumFor(Stock stock, Side side, Money price) => switch (side) {
+    Side.buy => Quantity(
+      balance.countOf(price).clamp(0, Quantity.maximum - held(stock).shares),
+    ),
+    Side.sell => held(stock),
+  };
 
   @override
   List<Object> get props => [balance, holdings];

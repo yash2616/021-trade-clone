@@ -2,20 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
-import 'package:zto_trade_clone/features/market/presentation/bloc/quote_cubit.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
+import 'package:zto_trade_clone/features/trading/domain/usecase/preview_order.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_bloc.dart';
+import 'package:zto_trade_clone/features/trading/presentation/bloc/order_event.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_state.dart';
+import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_cubit.dart';
 import 'package:zto_trade_clone/features/trading/presentation/screen/receipt_page.dart';
 
 import '../widgets/order_action.dart';
@@ -29,7 +30,12 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
       builder: (context) => MultiBlocProvider(
         providers: [
           BlocProvider(
-            create: (c) => QuoteCubit(c.read<MarketRepository>(), stock),
+            create: (c) => TicketCubit(
+              c.read<MarketRepository>(),
+              c.read<AccountRepository>(),
+              stock,
+              side: side,
+            ),
           ),
           BlocProvider(
             create: (c) => OrderBloc(
@@ -38,212 +44,80 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
             ),
           ),
         ],
-        child: Ticket(stock, side),
+        child: const Ticket(),
       ),
     ),
   );
 }
 
+/// The order form. Each part subscribes only to the state it shows, so a
+/// price tick repaints the quote and estimate, not the whole page.
 class Ticket extends StatefulWidget {
-  const Ticket(this.stock, this.initial, {super.key});
-  final Stock stock;
-  final Side initial;
+  const Ticket({super.key});
   @override
   State<Ticket> createState() => _TicketState();
 }
 
 class _TicketState extends State<Ticket> {
-  late Side side = widget.initial;
-  final input = TextEditingController(text: '1');
-  String? submissionError;
+  late final input = TextEditingController(
+    text: context.read<TicketCubit>().state.input,
+  );
+
   @override
   void dispose() {
     input.dispose();
     super.dispose();
   }
 
-  void update(int value) {
-    input.value = TextEditingValue(
-      text: '$value',
-      selection: TextSelection.collapsed(offset: '$value'.length),
-    );
-    setState(() => submissionError = null);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final stock = widget.stock;
-    final account = context.read<AccountRepository>().current;
-    final quote = context.watch<QuoteCubit>().state;
-    final busy = context.select((OrderBloc b) => b.state.busy);
-    final buy = side == Side.buy;
-    final held = account.held(stock);
-    final maximum = buy
-        ? account.balance
-              .countOf(quote.price)
-              .clamp(0, Quantity.maximum - held.shares)
-        : held.shares;
-    final qty = Quantity.tryParse(input.text);
-    final value = qty == null ? Money.zero : quote.price * qty;
-    final remaining = buy ? account.balance - value : account.balance + value;
-    final error = qty == null
-        ? TradeFailure.quantity
-        : account.validate(
-            Order(
-              stock: stock,
-              side: side,
-              quantity: qty,
-              price: quote.price,
-              time: quote.time,
-            ),
-          );
-    final message = switch (error) {
-      TradeFailure.funds =>
-        'Insufficient funds. You need ${(-remaining).formatted} more.',
-      TradeFailure.shares =>
-        'You own ${held.shares} shares of ${stock.symbol}.',
-      _ => error?.message ?? submissionError,
-    };
-    return BlocListener<OrderBloc, Execution>(
-      listener: (c, state) {
-        if (state.failure != null) {
-          setState(() => submissionError = state.failure!.message);
-        }
-        if (state.receipt case final r?) {
-          HapticFeedback.mediumImpact();
-          Navigator.pushReplacement(
-            c,
-            MaterialPageRoute<void>(builder: (_) => ReceiptPage(r)),
-          );
-        }
-      },
+    final busy = context.select((OrderBloc b) => b.state is OrderSubmitting);
+    return MultiBlocListener(
+      listeners: [
+        // Buttons such as Max buy change the quantity in the cubit; mirror
+        // that into the field without disturbing what the user is typing.
+        BlocListener<TicketCubit, TicketState>(
+          listenWhen: (a, b) => a.input != b.input,
+          listener: (_, state) {
+            if (input.text != state.input) {
+              input.value = TextEditingValue(
+                text: state.input,
+                selection: TextSelection.collapsed(offset: state.input.length),
+              );
+            }
+          },
+        ),
+        BlocListener<OrderBloc, OrderState>(
+          listener: (c, state) {
+            if (state case OrderFilled(:final receipt)) {
+              HapticFeedback.mediumImpact();
+              Navigator.pushReplacement(
+                c,
+                MaterialPageRoute<void>(builder: (_) => ReceiptPage(receipt)),
+              );
+            }
+          },
+        ),
+      ],
       child: PopScope(
         canPop: !busy,
         child: Scaffold(
           appBar: AppBar(title: const Text('Market order')),
-          bottomNavigationBar: OrderAction(
-            buy: buy,
-            symbol: stock.symbol,
-            busy: busy,
-            onSubmit: busy || error != null
-                ? null
-                : () {
-                    FocusScope.of(context).unfocus();
-                    context.read<OrderBloc>().add((
-                      stock: stock,
-                      side: side,
-                      quantity: qty!,
-                    ));
-                  },
-          ),
+          bottomNavigationBar: const _SubmitBar(),
           body: SafeArea(
             child: AbsorbPointer(
               absorbing: busy,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
-                  TicketQuote(
-                    quote,
-                    context.read<MarketRepository>().recent(stock),
-                  ),
+                  const _Quote(),
                   const SizedBox(height: 18),
-                  SegmentedButton<Side>(
-                    style: ButtonStyle(
-                      side: WidgetStatePropertyAll(
-                        BorderSide(color: context.colors.outlineVariant),
-                      ),
-                      backgroundColor: WidgetStateProperty.resolveWith(
-                        (states) => states.contains(WidgetState.selected)
-                            ? (buy
-                                      ? context.colors.primary
-                                      : context.colors.error)
-                                  .withValues(alpha: .14)
-                            : context.quiet,
-                      ),
-                      foregroundColor: WidgetStateProperty.resolveWith(
-                        (states) => states.contains(WidgetState.selected)
-                            ? (buy
-                                  ? context.colors.primary
-                                  : context.colors.error)
-                            : context.colors.onSurfaceVariant,
-                      ),
-                    ),
-                    segments: const [
-                      ButtonSegment(value: Side.buy, label: Text('Buy')),
-                      ButtonSegment(value: Side.sell, label: Text('Sell')),
-                    ],
-                    selected: {side},
-                    onSelectionChanged: (v) => setState(() {
-                      side = v.single;
-                      submissionError = null;
-                    }),
-                  ),
+                  const _SidePicker(),
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      const Expanded(child: Text('Quantity', style: title)),
-                      TextButton(
-                        onPressed: maximum > 0 ? () => update(maximum) : null,
-                        child: Text(
-                          '${buy ? 'Max buy' : 'Sell all'} · $maximum',
-                        ),
-                      ),
-                    ],
-                  ),
-                  TextField(
-                    key: const ValueKey('quantity'),
-                    controller: input,
-                    textAlign: TextAlign.center,
-                    style: digits.copyWith(fontSize: 22),
-                    onChanged: (_) => setState(() => submissionError = null),
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      errorText: message,
-                      errorMaxLines: 3,
-                      prefixIcon: IconButton(
-                        tooltip: 'Decrease',
-                        onPressed: (qty?.shares ?? 0) > 1
-                            ? () => update(qty!.shares - 1)
-                            : null,
-                        icon: const Icon(Icons.remove),
-                      ),
-                      suffixIcon: IconButton(
-                        tooltip: 'Increase',
-                        onPressed: (qty?.shares ?? 0) < Quantity.maximum
-                            ? () => update((qty?.shares ?? 0) + 1)
-                            : null,
-                        icon: const Icon(Icons.add),
-                      ),
-                    ),
-                  ),
+                  const _QuantityHeader(),
+                  _QuantityField(input),
                   const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.quiet,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        Detail(
-                          buy ? 'Available cash' : 'Shares held',
-                          buy ? account.balance.formatted : '${held.shares}',
-                        ),
-                        const Divider(),
-                        Detail(
-                          buy ? 'Estimated cost' : 'Estimated proceeds',
-                          qty == null ? '—' : value.formatted,
-                        ),
-                        Detail(
-                          'Cash after trade',
-                          error == null ? remaining.formatted : '—',
-                        ),
-                      ],
-                    ),
-                  ),
+                  const _Estimate(),
                   const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,6 +145,208 @@ class _TicketState extends State<Ticket> {
           ),
         ),
       ),
+    );
+  }
+}
+
+void _edited(BuildContext context) =>
+    context.read<OrderBloc>().add(const DismissOrderFailure());
+
+class _Quote extends StatelessWidget {
+  const _Quote();
+  @override
+  Widget build(BuildContext context) {
+    final quote = context.select((TicketCubit c) => c.state.quote);
+    return TicketQuote(
+      quote,
+      context.read<MarketRepository>().recent(quote.stock),
+    );
+  }
+}
+
+class _SidePicker extends StatelessWidget {
+  const _SidePicker();
+  @override
+  Widget build(BuildContext context) {
+    final side = context.select((TicketCubit c) => c.state.side);
+    final accent = side == Side.buy
+        ? context.colors.primary
+        : context.colors.error;
+    return SegmentedButton<Side>(
+      style: ButtonStyle(
+        side: WidgetStatePropertyAll(
+          BorderSide(color: context.colors.outlineVariant),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? accent.withValues(alpha: .14)
+              : context.quiet,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? accent
+              : context.colors.onSurfaceVariant,
+        ),
+      ),
+      segments: const [
+        ButtonSegment(value: Side.buy, label: Text('Buy')),
+        ButtonSegment(value: Side.sell, label: Text('Sell')),
+      ],
+      selected: {side},
+      onSelectionChanged: (v) {
+        context.read<TicketCubit>().selectSide(v.single);
+        _edited(context);
+      },
+    );
+  }
+}
+
+class _QuantityHeader extends StatelessWidget {
+  const _QuantityHeader();
+  @override
+  Widget build(BuildContext context) {
+    final (side, maximum) = context.select(
+      (TicketCubit c) => (c.state.side, c.state.preview.maximum),
+    );
+    return Row(
+      children: [
+        const Expanded(child: Text('Quantity', style: title)),
+        TextButton(
+          onPressed: maximum.isZero
+              ? null
+              : () {
+                  context.read<TicketCubit>().fillMaximum();
+                  _edited(context);
+                },
+          child: Text(
+            '${side == Side.buy ? 'Max buy' : 'Sell all'} · ${maximum.shares}',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuantityField extends StatelessWidget {
+  const _QuantityField(this.controller);
+  final TextEditingController controller;
+
+  static String? _problem(TicketState s) {
+    final p = s.preview;
+    return switch (p.failure) {
+      null => null,
+      TradeFailure.funds =>
+        'Insufficient funds. You need ${p.shortfall.formatted} more.',
+      TradeFailure.shares =>
+        'You own ${p.held.shares} shares of ${s.stock.symbol}.',
+      final failure => failure.message,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final problem = context.select((TicketCubit c) => _problem(c.state));
+    final rejected = context.select(
+      (OrderBloc b) => switch (b.state) {
+        OrderRejected(:final failure) => failure.message,
+        _ => null,
+      },
+    );
+    final shares = context.select(
+      (TicketCubit c) => c.state.preview.quantity?.shares ?? 0,
+    );
+    final cubit = context.read<TicketCubit>();
+    return TextField(
+      key: const ValueKey('quantity'),
+      controller: controller,
+      textAlign: TextAlign.center,
+      style: digits.copyWith(fontSize: 22),
+      keyboardType: TextInputType.number,
+      onChanged: (value) {
+        cubit.editQuantity(value);
+        _edited(context);
+      },
+      decoration: InputDecoration(
+        errorText: problem ?? rejected,
+        errorMaxLines: 3,
+        prefixIcon: IconButton(
+          tooltip: 'Decrease',
+          onPressed: shares > 1
+              ? () {
+                  cubit.stepQuantity(-1);
+                  _edited(context);
+                }
+              : null,
+          icon: const Icon(Icons.remove),
+        ),
+        suffixIcon: IconButton(
+          tooltip: 'Increase',
+          onPressed: shares < Quantity.maximum
+              ? () {
+                  cubit.stepQuantity(1);
+                  _edited(context);
+                }
+              : null,
+          icon: const Icon(Icons.add),
+        ),
+      ),
+    );
+  }
+}
+
+class _Estimate extends StatelessWidget {
+  const _Estimate();
+  @override
+  Widget build(BuildContext context) {
+    final OrderPreview p = context.select((TicketCubit c) => c.state.preview);
+    final buy = p.side == Side.buy;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: context.quiet,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Detail(
+            buy ? 'Available cash' : 'Shares held',
+            buy ? p.balance.formatted : '${p.held.shares}',
+          ),
+          const Divider(),
+          Detail(
+            buy ? 'Estimated cost' : 'Estimated proceeds',
+            p.quantity == null ? '—' : p.value.formatted,
+          ),
+          Detail('Cash after trade', p.canSubmit ? p.cashAfter.formatted : '—'),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubmitBar extends StatelessWidget {
+  const _SubmitBar();
+  @override
+  Widget build(BuildContext context) {
+    final busy = context.select((OrderBloc b) => b.state is OrderSubmitting);
+    final (stock, side, quantity, canSubmit) = context.select(
+      (TicketCubit c) => (
+        c.state.stock,
+        c.state.side,
+        c.state.preview.quantity,
+        c.state.preview.canSubmit,
+      ),
+    );
+    return OrderAction(
+      buy: side == Side.buy,
+      symbol: stock.symbol,
+      busy: busy,
+      onSubmit: busy || !canSubmit || quantity == null
+          ? null
+          : () {
+              FocusScope.of(context).unfocus();
+              context.read<OrderBloc>().add(SubmitOrder(stock, side, quantity));
+            },
     );
   }
 }

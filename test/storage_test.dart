@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/core/domain/result.dart';
 import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
@@ -53,8 +54,15 @@ void main() {
   );
 
   test('concurrent orders serialize, only one can afford execution', () async {
-    final both = [account.execute(order), account.execute(order)];
-    await expectLater(Future.wait(both), throwsA(TradeFailure.funds));
+    final both = await Future.wait([
+      account.execute(order),
+      account.execute(order),
+    ]);
+    expect(both.whereType<Ok<Receipt, TradeFailure>>(), hasLength(1));
+    expect(
+      both.whereType<Err<Receipt, TradeFailure>>().single.failure,
+      TradeFailure.funds,
+    );
     await close();
     await open();
     expect(account.current.balance, const Money(40000000));
@@ -67,7 +75,14 @@ void main() {
     await handle.execute(
       "CREATE TRIGGER fail BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'injected'); END",
     );
-    await expectLater(account.execute(order), throwsA(TradeFailure.storage));
+    expect(
+      await account.execute(order),
+      isA<Err<Receipt, TradeFailure>>().having(
+        (e) => e.failure,
+        'failure',
+        TradeFailure.storage,
+      ),
+    );
     expect(account.current.balance, TradingAccount.initialBalance);
     await close();
     await open();

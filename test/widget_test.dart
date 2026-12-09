@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zto_trade_clone/app/navigation/app_navigator.dart';
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/core/domain/result.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/domain/usecase/project_portfolio.dart';
@@ -48,8 +49,9 @@ class Ledger implements AccountRepository {
   @override
   Future<List<Receipt>> history() async => orders;
   @override
-  Future<Receipt> execute(Order order) async {
+  Future<Result<Receipt, TradeFailure>> execute(Order order) async {
     await Future<void>.delayed(const Duration(milliseconds: 80));
+    if (current.validate(order) case final failure?) return Err(failure);
     current = current.execute(order);
     final receipt = Receipt(
       id: orders.length + 1,
@@ -57,7 +59,7 @@ class Ledger implements AccountRepository {
       balance: current.balance,
     );
     orders.add(receipt);
-    return receipt;
+    return Ok(receipt);
   }
 }
 
@@ -116,7 +118,14 @@ void main() {
       feed.tick(Stock.tcs, 100100);
       final pending = place(Stock.tcs, Side.buy, Quantity(10));
       feed.tick(Stock.tcs, 99900);
-      await expectLater(pending, throwsA(TradeFailure.funds));
+      expect(
+        await pending,
+        isA<Err<Receipt, TradeFailure>>().having(
+          (e) => e.failure,
+          'failure',
+          TradeFailure.funds,
+        ),
+      );
       expect(ledger.current.balance, const Money(1000000));
       expect(ledger.orders, isEmpty);
     },
