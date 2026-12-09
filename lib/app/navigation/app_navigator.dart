@@ -4,7 +4,7 @@ import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdin
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/trading/presentation/screen/ticket_page.dart';
 
 /// Connects the features' navigation needs to the screens that meet them.
 /// Features only see their own navigator interface.

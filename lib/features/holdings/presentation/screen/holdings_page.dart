@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/widgets/portfolio_summary.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/widgets/position_row.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
-class Holdings extends StatelessWidget {
-  const Holdings(this.onMarket, {super.key});
+class HoldingsPage extends StatelessWidget {
+  const HoldingsPage(this.onMarket, {super.key});
   final VoidCallback onMarket;
   @override
   Widget build(
@@ -25,7 +25,7 @@ class Holdings extends StatelessWidget {
           if (stocks.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Empty(
+              child: EmptyState(
                 Icons.pie_chart_outline,
                 'No holdings yet',
                 'Buy a stock to track your returns here.',

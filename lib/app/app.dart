@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdings_navigator.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/screen/holdings.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/screen/holdings_page.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
@@ -15,10 +15,10 @@ import 'package:zto_trade_clone/features/trading/domain/repository/account_repos
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
 import 'package:zto_trade_clone/features/trading/presentation/screen/history_page.dart';
 import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_bloc.dart';
-import 'package:zto_trade_clone/features/watchlist/presentation/screen/watchlists.dart';
+import 'package:zto_trade_clone/features/watchlist/presentation/screen/watchlists_page.dart';
 
-import '../core/brand.dart';
-import '../core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
+
 import 'console.dart';
 import 'di/app_dependencies.dart';
 import 'navigation/app_navigator.dart';
@@ -189,8 +189,8 @@ class _HomeState extends State<Home> {
             constraints: const BoxConstraints(maxWidth: 660),
             child: switch (tab) {
               0 => const MarketPage(),
-              1 => const Watchlists(),
-              _ => Holdings(() => select(0)),
+              1 => const WatchlistsPage(),
+              _ => HoldingsPage(() => select(0)),
             },
           ),
         ),

@@ -10,12 +10,12 @@ import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
-import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
+import 'package:zto_trade_clone/features/trading/data/repository/sqlite_account_repository.dart';
 import 'package:zto_trade_clone/features/trading/data/source/local/account_local_data_source.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
-import 'package:zto_trade_clone/features/watchlist/data/repository/sql_watchlist_repository.dart';
+import 'package:zto_trade_clone/features/watchlist/data/repository/sqlite_watchlist_repository.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
 import 'package:zto_trade_clone/features/watchlist/data/source/local/watchlist_local_data_source.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist_edit.dart';
@@ -26,13 +26,13 @@ void main() {
   sqfliteFfiInit();
   late Directory dir;
   late DatabaseService db;
-  late SqlAccount account;
+  late SqliteAccountRepository account;
   Future<void> open() async {
     db = await openAppDatabase(
       databaseFactoryFfi,
       location: '${dir.path}/test.db',
     );
-    account = await SqlAccount.load(AccountLocalDataSource(db));
+    account = await SqliteAccountRepository.load(AccountLocalDataSource(db));
   }
 
   Future<void> close() async {
@@ -97,7 +97,7 @@ void main() {
   test(
     'watchlists preserve order, membership and deletion across launches',
     () async {
-      final lists = SqlLists(WatchlistLocalDataSource(db));
+      final lists = SqliteWatchlistRepository(WatchlistLocalDataSource(db));
       WatchlistName name(String raw) => (WatchlistName.parse(
         raw,
       ) as Ok<WatchlistName, WatchlistFailure>).value;
@@ -116,7 +116,7 @@ void main() {
       );
       await close();
       await open();
-      final restored = SqlLists(WatchlistLocalDataSource(db));
+      final restored = SqliteWatchlistRepository(WatchlistLocalDataSource(db));
       final rows = await restored.read();
       expect(rows.first.name.value, 'First');
       expect(rows.last.name.value, 'Second');
@@ -126,7 +126,10 @@ void main() {
       await restored.apply(const DeleteWatchlist(2));
       await close();
       await open();
-      expect(await SqlLists(WatchlistLocalDataSource(db)).read(), isEmpty);
+      expect(
+        await SqliteWatchlistRepository(WatchlistLocalDataSource(db)).read(),
+        isEmpty,
+      );
       expect(await db.query('items'), isEmpty);
     },
   );
@@ -168,7 +171,8 @@ void main() {
     await open();
     expect(account.current.holdings, isEmpty);
     expect(await account.history(), isEmpty);
-    final lists = await SqlLists(WatchlistLocalDataSource(db)).read();
+    final lists = await SqliteWatchlistRepository(WatchlistLocalDataSource(db))
+        .read();
     expect(lists.single.stocks, [
       Stock.reliance,
       Stock.tcs,
@@ -195,7 +199,7 @@ void main() {
           migrations: migrations,
         );
     db = await openWith(upgrade);
-    account = await SqlAccount.load(AccountLocalDataSource(db));
+    account = await SqliteAccountRepository.load(AccountLocalDataSource(db));
     expect(ran, [2]);
     expect(await account.history(), hasLength(1));
     expect(account.current.held(Stock.tcs), Quantity(1));
@@ -203,7 +207,7 @@ void main() {
     // An older app must refuse a newer file rather than reset its data.
     await expectLater(openWith(appMigrations), throwsA(isA<DatabaseFailure>()));
     db = await openWith(upgrade);
-    account = await SqlAccount.load(AccountLocalDataSource(db));
+    account = await SqliteAccountRepository.load(AccountLocalDataSource(db));
     expect(ran, [2]);
   });
 }

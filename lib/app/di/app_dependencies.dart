@@ -1,16 +1,16 @@
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
 import 'package:zto_trade_clone/core/services/analytics/implementation/analytics_hub.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
-import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
+import 'package:zto_trade_clone/features/market/data/repository/quote_book_repository.dart';
 import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
-import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
+import 'package:zto_trade_clone/features/trading/data/repository/sqlite_account_repository.dart';
 import 'package:zto_trade_clone/features/trading/data/source/local/account_local_data_source.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/demo_account.dart';
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
-import 'package:zto_trade_clone/features/watchlist/data/repository/sql_watchlist_repository.dart';
+import 'package:zto_trade_clone/features/watchlist/data/repository/sqlite_watchlist_repository.dart';
 import 'package:zto_trade_clone/features/watchlist/data/source/local/watchlist_local_data_source.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/repository/watchlist_repository.dart';
@@ -38,11 +38,15 @@ final class AppDependencies {
     AnalyticsService? analytics,
   }) async {
     try {
-      final watchlists = SqlLists(WatchlistLocalDataSource(database));
-      final account = await SqlAccount.load(AccountLocalDataSource(database));
+      final watchlists = SqliteWatchlistRepository(
+        WatchlistLocalDataSource(database),
+      );
+      final account = await SqliteAccountRepository.load(
+        AccountLocalDataSource(database),
+      );
       final initial = await watchlists.read();
       final feed = MockMarketFeed();
-      final quotes = Quotes(feed);
+      final quotes = QuoteBookRepository(feed);
       // Play the opening trades through the same quote book the UI reads.
       feed.simulateOpen();
       return AppDependencies._(
@@ -62,8 +66,8 @@ final class AppDependencies {
 
   final DatabaseService _database;
   final MockMarketFeed _feed;
-  final Quotes _quotes;
-  final SqlAccount _account;
+  final QuoteBookRepository _quotes;
+  final SqliteAccountRepository _account;
 
   final AnalyticsService analytics;
   final WatchlistRepository watchlists;

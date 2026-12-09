@@ -9,8 +9,11 @@ import 'package:zto_trade_clone/features/market/domain/repository/market_feed_co
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.dart';
 
-class Quotes implements MarketRepository, MarketDiagnostics {
-  Quotes(MarketFeed feed, {DateTime Function() now = DateTime.now}) {
+class QuoteBookRepository implements MarketRepository, MarketDiagnostics {
+  QuoteBookRepository(
+    MarketFeed feed, {
+    DateTime Function() now = DateTime.now,
+  }) {
     _book = Map.unmodifiable({
       for (final s in Stock.values) s: Quote.opening(s, now()),
     });

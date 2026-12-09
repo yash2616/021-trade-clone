@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:zto_trade_clone/features/market/domain/entity/market_scenario.dart';
 
-import '../core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
+
 import 'di/app_dependencies.dart';
 
 class Console extends StatefulWidget {
@@ -83,8 +84,8 @@ class _ConsoleState extends State<Console> {
               ),
             ],
           ),
-          Detail('Ticks / second', '$rate'),
-          Detail('Market listeners', '${stats.activeSubscriptions}'),
+          DetailRow('Ticks / second', '$rate'),
+          DetailRow('Market listeners', '${stats.activeSubscriptions}'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Run market feed'),

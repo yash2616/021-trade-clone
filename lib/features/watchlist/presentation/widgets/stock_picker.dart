@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
@@ -38,7 +38,7 @@ Future<List<Stock>?> pickStocks(BuildContext context, List<Stock> stocks) {
                   children: [
                     for (final s in Stock.values)
                       CheckboxListTile(
-                        secondary: BadgeMark(s),
+                        secondary: StockBadge(s),
                         title: Text(
                           s.symbol,
                           style: title.copyWith(fontSize: 15),

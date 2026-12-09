@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/trend.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.dart';
 
@@ -93,7 +92,7 @@ class MarketOverview extends StatelessWidget {
                             'Recent composite trend, ${percent(value - history.first, history.first)} over ${history.length} samples',
                         child: SizedBox(
                           height: 60,
-                          child: Trend(
+                          child: TrendLine(
                             history,
                             const Color(0xffb7afff),
                             expanded: true,

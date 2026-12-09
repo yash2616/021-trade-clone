@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/domain/result.dart';
-import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
-import 'package:zto_trade_clone/features/market/data/source/market_feed.dart';
+import 'package:zto_trade_clone/features/market/data/repository/quote_book_repository.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
@@ -14,19 +13,7 @@ import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.d
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/ticket_cubit.dart';
 
-class _Feed implements MarketFeed {
-  final source = StreamController<({Stock stock, Money price})>.broadcast(
-    sync: true,
-  );
-  @override
-  Stream<({Stock stock, Money price})> get ticks => source.stream;
-  void tick(Stock stock, int paise) =>
-      source.add((stock: stock, price: Money(paise)));
-  @override
-  void dispose() => source.close();
-  @override
-  void setActive(bool value) {}
-}
+import '../../../support/fakes.dart';
 
 class _Account implements AccountRepository {
   _Account(this.current);
@@ -43,11 +30,11 @@ class _Account implements AccountRepository {
 }
 
 void main() {
-  late _Feed feed;
-  late Quotes market;
+  late ManualFeed feed;
+  late QuoteBookRepository market;
   setUp(() {
-    feed = _Feed();
-    market = Quotes(feed);
+    feed = ManualFeed();
+    market = QuoteBookRepository(feed);
   });
   tearDown(() async {
     await market.dispose();

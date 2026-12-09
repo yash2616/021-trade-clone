@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 /// A sector icon that identifies a stock at a glance.
-class BadgeMark extends StatelessWidget {
-  const BadgeMark(this.stock, {super.key, this.size = 40});
+class StockBadge extends StatelessWidget {
+  const StockBadge(this.stock, {super.key, this.size = 40});
   final Stock stock;
   final double size;
   @override

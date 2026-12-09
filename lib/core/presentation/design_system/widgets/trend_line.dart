@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 /// Miniature line for a rolling window of samples. Values are never
 /// interpolated beyond the measured extrema.
-class Trend extends StatelessWidget {
-  const Trend(
+class TrendLine extends StatelessWidget {
+  const TrendLine(
     this.values,
     this.color, {
     super.key,

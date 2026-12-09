@@ -8,7 +8,7 @@ import 'package:zto_trade_clone/app/database.dart';
 
 import 'app/app.dart';
 import 'app/di/app_dependencies.dart';
-import 'core/ui.dart';
+import 'core/presentation/design_system/design_system.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +47,7 @@ class _BootstrapState extends State<Bootstrap> {
         darkTheme: tradeTheme(Brightness.dark),
         home: Scaffold(
           body: snapshot.hasError
-              ? Empty(
+              ? EmptyState(
                   Icons.storage,
                   'Unable to open local storage',
                   'Your existing data has not been reset.',

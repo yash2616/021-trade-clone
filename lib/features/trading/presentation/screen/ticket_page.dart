@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
@@ -44,7 +44,7 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
             ),
           ),
         ],
-        child: const Ticket(),
+        child: const TicketPage(),
       ),
     ),
   );
@@ -52,13 +52,13 @@ void openTicket(BuildContext context, Stock stock, {Side side = Side.buy}) {
 
 /// The order form. Each part subscribes only to the state it shows, so a
 /// price tick repaints the quote and estimate, not the whole page.
-class Ticket extends StatefulWidget {
-  const Ticket({super.key});
+class TicketPage extends StatefulWidget {
+  const TicketPage({super.key});
   @override
-  State<Ticket> createState() => _TicketState();
+  State<TicketPage> createState() => _TicketPageState();
 }
 
-class _TicketState extends State<Ticket> {
+class _TicketPageState extends State<TicketPage> {
   late final input = TextEditingController(
     text: context.read<TicketCubit>().state.input,
   );
@@ -308,16 +308,19 @@ class _Estimate extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Detail(
+          DetailRow(
             buy ? 'Available cash' : 'Shares held',
             buy ? p.balance.formatted : '${p.held.shares}',
           ),
           const Divider(),
-          Detail(
+          DetailRow(
             buy ? 'Estimated cost' : 'Estimated proceeds',
             p.quantity == null ? '—' : p.value.formatted,
           ),
-          Detail('Cash after trade', p.canSubmit ? p.cashAfter.formatted : '—'),
+          DetailRow(
+            'Cash after trade',
+            p.canSubmit ? p.cashAfter.formatted : '—',
+          ),
         ],
       ),
     );

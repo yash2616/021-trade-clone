@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
@@ -100,7 +100,7 @@ class _MarketPageState extends State<MarketPage> {
                 .toList();
             if (stocks.isEmpty) {
               return SliverToBoxAdapter(
-                child: Empty(
+                child: EmptyState(
                   Icons.equalizer_rounded,
                   'No ${filter.label.toLowerCase()} yet',
                   'This view updates automatically as prices change.',

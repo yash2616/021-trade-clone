@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/trend.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 import '../../../market/domain/entity/quote.dart';
@@ -28,7 +27,7 @@ class TicketQuote extends StatelessWidget {
         children: [
           Row(
             children: [
-              BadgeMark(stock, size: 42),
+              StockBadge(stock, size: 42),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -82,7 +81,7 @@ class TicketQuote extends StatelessWidget {
                       'Recent price trend, ${(quote.price - history.first).percentOf(history.first)}',
                   child: SizedBox(
                     height: 55,
-                    child: Trend(
+                    child: TrendLine(
                       [for (final p in history) p.paise],
                       context.move(delta.sign),
                       expanded: true,

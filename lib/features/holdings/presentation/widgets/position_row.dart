@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -42,7 +42,7 @@ class PositionRow extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            BadgeMark(stock, size: 26),
+                            StockBadge(stock, size: 26),
                             const SizedBox(width: 6),
                             Flexible(
                               child: FittedBox(

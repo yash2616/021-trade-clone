@@ -7,8 +7,8 @@ import '../../domain/entity/watchlist_failure.dart';
 import '../../domain/repository/watchlist_repository.dart';
 import '../source/local/watchlist_local_data_source.dart';
 
-class SqlLists implements WatchlistRepository {
-  const SqlLists(this._local);
+class SqliteWatchlistRepository implements WatchlistRepository {
+  const SqliteWatchlistRepository(this._local);
   final WatchlistLocalDataSource _local;
 
   @override

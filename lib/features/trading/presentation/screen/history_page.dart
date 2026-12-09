@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
@@ -27,7 +27,7 @@ class _HistoryPageState extends State<HistoryPage> {
         future: history,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Empty(
+            return EmptyState(
               Icons.error_outline,
               'Could not load orders',
               'Try reading your history again.',
@@ -44,7 +44,7 @@ class _HistoryPageState extends State<HistoryPage> {
           }
           final orders = snapshot.requireData;
           if (orders.isEmpty) {
-            return const Empty(
+            return const EmptyState(
               Icons.receipt_long_outlined,
               'No orders yet',
               'Filled orders will appear here.',
@@ -60,7 +60,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   context,
                   MaterialPageRoute<void>(builder: (_) => ReceiptPage(r)),
                 ),
-                leading: BadgeMark(o.stock),
+                leading: StockBadge(o.stock),
                 title: Text(
                   '${o.side == Side.buy ? 'Buy' : 'Sell'} ${o.stock.symbol}',
                   style: title,

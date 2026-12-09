@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_row.dart';
 import 'package:zto_trade_clone/features/watchlist/domain/entity/watchlist.dart';
@@ -17,13 +17,13 @@ import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_
 
 import '../widgets/stock_picker.dart';
 
-class Watchlists extends StatefulWidget {
-  const Watchlists({super.key});
+class WatchlistsPage extends StatefulWidget {
+  const WatchlistsPage({super.key});
   @override
-  State<Watchlists> createState() => _WatchlistsState();
+  State<WatchlistsPage> createState() => _WatchlistsPageState();
 }
 
-class _WatchlistsState extends State<Watchlists> {
+class _WatchlistsPageState extends State<WatchlistsPage> {
   int? editingId;
   final tabs = ScrollController();
   @override
@@ -175,7 +175,7 @@ class _WatchlistsState extends State<Watchlists> {
       final bloc = context.read<WatchlistsBloc>();
       final list = state.selected;
       if (list == null) {
-        return Empty(
+        return EmptyState(
           Icons.bookmarks_outlined,
           'Your watchlists',
           'Group stocks to follow them together.',
@@ -282,7 +282,7 @@ class _WatchlistsState extends State<Watchlists> {
             const Divider(),
             Expanded(
               child: list.stocks.isEmpty
-                  ? Empty(
+                  ? EmptyState(
                       Icons.playlist_add,
                       'Nothing here yet',
                       'Choose stocks to follow their live prices.',

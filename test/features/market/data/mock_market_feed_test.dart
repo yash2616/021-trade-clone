@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:zto_trade_clone/features/market/data/repository/quote_repository.dart';
+import 'package:zto_trade_clone/features/market/data/repository/quote_book_repository.dart';
 import 'package:zto_trade_clone/features/market/data/source/local/mock_market_feed.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/market_scenario.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -13,7 +13,7 @@ void main() {
     'one bounded feed supports lifecycle, stress rates and repeatable crossings',
     () => fakeAsync((t) {
       final feed = MockMarketFeed();
-      final quotes = Quotes(feed);
+      final quotes = QuoteBookRepository(feed);
       final seen = <Stock, int>{};
       final sub = feed.ticks.listen((tick) {
         seen.update(tick.stock, (n) => n + 1, ifAbsent: () => 1);

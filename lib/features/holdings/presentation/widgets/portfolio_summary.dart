@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 
 import '../../domain/entity/portfolio_snapshot.dart';
 import '../bloc/portfolio_cubit.dart';

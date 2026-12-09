@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/presentation/format.dart';
-import 'package:zto_trade_clone/core/trend.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
@@ -41,7 +40,7 @@ class StockRow extends StatelessWidget {
                     if (editing)
                       leading!
                     else ...[
-                      BadgeMark(stock, size: 37),
+                      StockBadge(stock, size: 37),
                       const SizedBox(width: 10),
                     ],
                     Expanded(
@@ -82,7 +81,7 @@ class StockRow extends StatelessWidget {
                                     Expanded(
                                       child: SizedBox(
                                         height: 32,
-                                        child: Trend([
+                                        child: TrendLine([
                                           for (final p in market.recent(stock))
                                             p.paise,
                                         ], context.move(q.change.sign)),

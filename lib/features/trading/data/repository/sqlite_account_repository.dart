@@ -12,14 +12,15 @@ import '../../domain/repository/account_repository.dart';
 import '../../domain/repository/demo_account.dart';
 import '../source/local/account_local_data_source.dart';
 
-class SqlAccount implements AccountRepository, DemoAccount {
-  SqlAccount._(this._storage, this._current);
+class SqliteAccountRepository implements AccountRepository, DemoAccount {
+  SqliteAccountRepository._(this._storage, this._current);
   final AccountLocalDataSource _storage;
   TradingAccount _current;
   final _updates = StreamController<TradingAccount>.broadcast(sync: true);
 
-  static Future<SqlAccount> load(AccountLocalDataSource storage) async =>
-      SqlAccount._(storage, await storage.read());
+  static Future<SqliteAccountRepository> load(
+    AccountLocalDataSource storage,
+  ) async => SqliteAccountRepository._(storage, await storage.read());
 
   @override
   TradingAccount get current => _current;
