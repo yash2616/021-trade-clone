@@ -9,6 +9,6 @@ Watchlist decodeWatchlist(DatabaseRow row, List<DatabaseRow> items) => (
   stocks: List.unmodifiable(
     items
         .where((item) => item['list_id'] == row['id'])
-        .map((item) => Stock.parse(item['symbol'] as String)),
+        .map((item) => Stock.tryParse(item['symbol'] as String)!),
   ),
 );

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/trading/data/repository/sql_account_repository.dart';
@@ -40,11 +42,11 @@ void main() {
     await close();
     await dir.delete(recursive: true);
   });
-  final order = (
+  final order = Order(
     stock: Stock.tcs,
     side: Side.buy,
-    quantity: 1,
-    price: 60000000,
+    quantity: Quantity(1),
+    price: const Money(60000000),
     time: DateTime.utc(2026),
   );
 
@@ -53,8 +55,8 @@ void main() {
     await expectLater(Future.wait(both), throwsA(TradeFailure.funds));
     await close();
     await open();
-    expect(account.current.balance, 40000000);
-    expect(account.current.held(Stock.tcs), 1);
+    expect(account.current.balance, const Money(40000000));
+    expect(account.current.held(Stock.tcs), Quantity(1));
     expect((await account.history()).single.order, order);
   });
 

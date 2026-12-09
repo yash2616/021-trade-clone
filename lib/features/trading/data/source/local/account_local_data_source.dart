@@ -1,3 +1,4 @@
+import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trading_account.dart';
@@ -24,13 +25,15 @@ class AccountTransaction {
   final DatabaseExecutor _tx;
 
   Future<TradingAccount> read() async {
-    final balance = (await _tx.query('wallet')).single['balance'] as int;
+    final balance = Money((await _tx.query('wallet')).single['balance'] as int);
     final holdings = (await _tx.query('holdings')).map(decodeHolding);
     return TradingAccount(balance, {for (final h in holdings) h.stock: h});
   }
 
   Future<Receipt> save(Order order, TradingAccount account) async {
-    await _tx.update('wallet', {'balance': account.balance}, where: 'id=1');
+    await _tx.update('wallet', {
+      'balance': account.balance.paise,
+    }, where: 'id=1');
     final holding = account.holdings[order.stock];
     if (holding == null) {
       await _tx.delete(
@@ -42,12 +45,12 @@ class AccountTransaction {
       await _tx.insert('holdings', encodeHolding(holding), replace: true);
     }
     final id = await _tx.insert('orders', encodeOrder(order, account.balance));
-    return (id: id, order: order, balance: account.balance);
+    return Receipt(id: id, order: order, balance: account.balance);
   }
 
-  Future<void> reset(int balance) async {
+  Future<void> reset(Money balance) async {
     await _tx.delete('orders');
     await _tx.delete('holdings');
-    await _tx.update('wallet', {'balance': balance}, where: 'id=1');
+    await _tx.update('wallet', {'balance': balance.paise}, where: 'id=1');
   }
 }

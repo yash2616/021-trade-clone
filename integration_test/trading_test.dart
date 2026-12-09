@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/app/app.dart';
 import 'package:zto_trade_clone/app/session.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
@@ -156,7 +157,7 @@ void main() {
       await trade('TCS', '8');
       await nav('Holdings');
       await shot('holdings');
-      expect(session.account.current.held(Stock.reliance), 15);
+      expect(session.account.current.held(Stock.reliance), Quantity(15));
       await tap(find.text('Sort · P&L'));
       await tap(find.text('Symbol'));
       await tap(find.byTooltip('Reverse order'));
@@ -166,12 +167,12 @@ void main() {
       await quantity('5');
       await fill();
       await tap(find.text('Done'));
-      expect(session.account.current.held(Stock.reliance), 10);
+      expect(session.account.current.held(Stock.reliance), Quantity(10));
       await tap(find.text('TCS'));
       await tap(find.textContaining('Sell all'));
       await fill();
       await tap(find.text('Done'));
-      expect(session.account.current.held(Stock.tcs), 0);
+      expect(session.account.current.held(Stock.tcs), Quantity.zero);
       await tap(find.byTooltip('Order history'));
       await shot('history');
       final before = session.account.current;

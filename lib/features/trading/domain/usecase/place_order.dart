@@ -1,3 +1,4 @@
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
@@ -9,15 +10,17 @@ class PlaceOrder {
   final AccountRepository account;
   final DateTime Function() now;
 
-  Future<Receipt> call(Stock stock, Side side, int quantity) {
+  Future<Receipt> call(Stock stock, Side side, Quantity quantity) {
     // Capture before the first await or queued database operation.
     final quote = market.latest(stock);
-    return account.execute((
-      stock: stock,
-      side: side,
-      quantity: quantity,
-      price: quote.price,
-      time: now().toUtc(),
-    ));
+    return account.execute(
+      Order(
+        stock: stock,
+        side: side,
+        quantity: quantity,
+        price: quote.price,
+        time: now().toUtc(),
+      ),
+    );
   }
 }

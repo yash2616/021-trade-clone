@@ -1,3 +1,4 @@
+import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -11,16 +12,17 @@ PortfolioSnapshot projectPortfolio(
   PortfolioSnapshot? previous,
 }) {
   final rows = <Stock, Position>{};
-  var cost = 0, value = 0;
+  var cost = Money.zero, value = Money.zero;
   for (final h in account.holdings.values) {
     final price = market[h.stock]!.price;
     final old = previous?.rows[h.stock];
-    final current = h.quantity * price;
-    rows[h.stock] = old != null && old.holding == h && old.price == price
+    // Reuse unchanged rows so their widgets can skip rebuilding.
+    final row = old != null && old.holding == h && old.price == price
         ? old
-        : (holding: h, price: price, value: current, profit: current - h.cost);
+        : Position(h, price);
+    rows[h.stock] = row;
     cost += h.cost;
-    value += current;
+    value += row.value;
   }
   final keys = rows.keys.toList()
     ..sort((a, b) {
@@ -35,10 +37,9 @@ PortfolioSnapshot projectPortfolio(
           ? -diff
           : diff;
     });
-  return PortfolioSnapshot(Map.unmodifiable(rows), (
-    invested: cost,
-    value: value,
-    profit: value - cost,
-    balance: account.balance,
-  ), Ranking(keys, sort, descending));
+  return PortfolioSnapshot(
+    Map.unmodifiable(rows),
+    Totals(invested: cost, value: value, balance: account.balance),
+    Ranking(keys, sort, descending),
+  );
 }

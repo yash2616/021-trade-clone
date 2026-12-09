@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/holdings/domain/entity/portfolio_snapshot.dart';
 import 'package:zto_trade_clone/features/holdings/domain/usecase/project_portfolio.dart';
@@ -22,12 +24,13 @@ import 'package:zto_trade_clone/features/trading/domain/repository/account_repos
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
 
 class ManualFeed implements MarketFeed {
-  final source = StreamController<({Stock stock, int price})>.broadcast(
+  final source = StreamController<({Stock stock, Money price})>.broadcast(
     sync: true,
   );
   @override
-  Stream<({Stock stock, int price})> get ticks => source.stream;
-  void tick(Stock stock, int price) => source.add((stock: stock, price: price));
+  Stream<({Stock stock, Money price})> get ticks => source.stream;
+  void tick(Stock stock, int paise) =>
+      source.add((stock: stock, price: Money(paise)));
   @override
   void dispose() => source.close();
   @override
@@ -46,7 +49,7 @@ class Ledger implements AccountRepository {
   Future<Receipt> execute(Order order) async {
     await Future<void>.delayed(const Duration(milliseconds: 80));
     current = current.execute(order);
-    final receipt = (
+    final receipt = Receipt(
       id: orders.length + 1,
       order: order,
       balance: current.balance,
@@ -89,8 +92,8 @@ void main() {
       feed.tick(Stock.infy, 101);
       feed.tick(Stock.tcs, 103);
       await Future<void>.delayed(Duration.zero);
-      expect(observed.map((q) => q.price), [100, 103]);
-      expect(observed.last.previous, 100);
+      expect(observed.map((q) => q.price.paise), [100, 103]);
+      expect(observed.last.previous, const Money(100));
       await sub.cancel();
       expect(market.listeners, 0);
     },
@@ -99,18 +102,18 @@ void main() {
   test(
     'submit captures the latest quote and rejects a now unaffordable buy',
     () async {
-      ledger.current = TradingAccount(1000000, {});
+      ledger.current = TradingAccount(const Money(1000000), {});
       final place = PlaceOrder(market, ledger);
       feed.tick(Stock.tcs, 99900);
       expect(
-        market.latest(Stock.tcs).price * 10,
-        lessThan(ledger.current.balance),
+        market.latest(Stock.tcs).price * Quantity(10) < ledger.current.balance,
+        isTrue,
       );
       feed.tick(Stock.tcs, 100100);
-      final pending = place(Stock.tcs, Side.buy, 10);
+      final pending = place(Stock.tcs, Side.buy, Quantity(10));
       feed.tick(Stock.tcs, 99900);
       await expectLater(pending, throwsA(TradeFailure.funds));
-      expect(ledger.current.balance, 1000000);
+      expect(ledger.current.balance, const Money(1000000));
       expect(ledger.orders, isEmpty);
     },
   );
@@ -119,13 +122,15 @@ void main() {
     'bursts produce a single internally consistent projection per frame',
     (t) async {
       for (final stock in [Stock.tcs, Stock.infy]) {
-        ledger.current = ledger.current.execute((
-          stock: stock,
-          side: Side.buy,
-          quantity: 2,
-          price: stock.close,
-          time: DateTime.utc(2026),
-        ));
+        ledger.current = ledger.current.execute(
+          Order(
+            stock: stock,
+            side: Side.buy,
+            quantity: Quantity(2),
+            price: stock.close,
+            time: DateTime.utc(2026),
+          ),
+        );
       }
       await t.pumpWidget(const SizedBox.shrink());
       final cubit = PortfolioCubit(ledger, market);
@@ -133,18 +138,18 @@ void main() {
       final sub = cubit.stream.listen(snapshots.add);
       await t.idle(); // Drain the initial replay before injecting a burst.
       for (var i = 1; i <= 50; i++) {
-        feed.tick(Stock.tcs, Stock.tcs.close + i);
-        feed.tick(Stock.infy, Stock.infy.close - i);
+        feed.tick(Stock.tcs, Stock.tcs.close.paise + i);
+        feed.tick(Stock.infy, Stock.infy.close.paise - i);
       }
-      expect(market.latest(Stock.tcs).price, Stock.tcs.close + 50);
+      expect(market.latest(Stock.tcs).price, Stock.tcs.close + const Money(50));
       await t.pump();
-      expect(snapshots.single.totals.profit, 0);
-      expect(snapshots.single.rows[Stock.tcs]!.profit, 100);
-      expect(snapshots.single.rows[Stock.infy]!.profit, -100);
-      feed.tick(Stock.infy, Stock.infy.close + 100);
+      expect(snapshots.single.totals.profit, Money.zero);
+      expect(snapshots.single.rows[Stock.tcs]!.profit, const Money(100));
+      expect(snapshots.single.rows[Stock.infy]!.profit, const Money(-100));
+      feed.tick(Stock.infy, Stock.infy.close.paise + 100);
       await t.pump();
       expect(snapshots.last.ranking.symbols.first, Stock.infy);
-      expect(snapshots.last.totals.profit, 300);
+      expect(snapshots.last.totals.profit, const Money(300));
       unawaited(sub.cancel());
       unawaited(cubit.close());
       await t.pump();
@@ -154,18 +159,20 @@ void main() {
 
   test('rank, row identity and aggregate follow the same price snapshot', () {
     for (final s in [Stock.tcs, Stock.infy, Stock.itc]) {
-      ledger.current = ledger.current.execute((
-        stock: s,
-        side: Side.buy,
-        quantity: 5,
-        price: s.close,
-        time: DateTime.utc(2026),
-      ));
+      ledger.current = ledger.current.execute(
+        Order(
+          stock: s,
+          side: Side.buy,
+          quantity: Quantity(5),
+          price: s.close,
+          time: DateTime.utc(2026),
+        ),
+      );
     }
-    feed.tick(Stock.tcs, Stock.tcs.close + 1);
+    feed.tick(Stock.tcs, Stock.tcs.close.paise + 1);
     final before = projectPortfolio(ledger.current, market.snapshot);
     expect(before.ranking.symbols.first, Stock.tcs);
-    feed.tick(Stock.infy, Stock.infy.close + 2);
+    feed.tick(Stock.infy, Stock.infy.close.paise + 2);
     final after = projectPortfolio(
       ledger.current,
       market.snapshot,
@@ -173,10 +180,10 @@ void main() {
     );
     expect(after.ranking.symbols.first, Stock.infy);
     expect(after.rows[Stock.itc], before.rows[Stock.itc]);
-    expect(after.totals.profit, 15);
+    expect(after.totals.profit, const Money(15));
     expect(
       after.totals.value,
-      after.rows.values.fold<int>(0, (a, r) => a + r.value),
+      after.rows.values.fold(Money.zero, (a, r) => a + r.value),
     );
     expect(after.totals.value - after.totals.invested, after.totals.profit);
     expect(
@@ -243,7 +250,7 @@ void main() {
         feed.tick(Stock.tcs, 70000);
         await t.pumpAndSettle();
         expect(find.text('Order filled'), findsOneWidget);
-        expect(ledger.orders.single.order.price, 12345);
+        expect(ledger.orders.single.order.price, const Money(12345));
         expect(find.text('₹246.90'), findsOneWidget);
         await t.pumpWidget(const SizedBox.shrink());
       },

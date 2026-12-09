@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -11,7 +13,6 @@ import 'package:zto_trade_clone/features/market/presentation/bloc/quote_cubit.da
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
-import 'package:zto_trade_clone/features/trading/domain/usecase/parse_quantity.dart';
 import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_bloc.dart';
 import 'package:zto_trade_clone/features/trading/presentation/bloc/order_state.dart';
@@ -81,24 +82,29 @@ class _TicketState extends State<Ticket> {
     final buy = side == Side.buy;
     final held = account.held(stock);
     final maximum = buy
-        ? (account.balance ~/ quote.price).clamp(0, maxQuantity - held)
-        : held;
-    final qty = parseQuantity(input.text);
-    final value = (qty ?? 0) * quote.price;
-    final remaining = account.balance + (buy ? -value : value);
+        ? account.balance
+              .countOf(quote.price)
+              .clamp(0, Quantity.maximum - held.shares)
+        : held.shares;
+    final qty = Quantity.tryParse(input.text);
+    final value = qty == null ? Money.zero : quote.price * qty;
+    final remaining = buy ? account.balance - value : account.balance + value;
     final error = qty == null
         ? TradeFailure.quantity
-        : account.validate((
-            stock: stock,
-            side: side,
-            quantity: qty,
-            price: quote.price,
-            time: quote.time,
-          ));
+        : account.validate(
+            Order(
+              stock: stock,
+              side: side,
+              quantity: qty,
+              price: quote.price,
+              time: quote.time,
+            ),
+          );
     final message = switch (error) {
       TradeFailure.funds =>
-        'Insufficient funds. You need ${Money(-remaining).formatted} more.',
-      TradeFailure.shares => 'You own $held shares of ${stock.symbol}.',
+        'Insufficient funds. You need ${(-remaining).formatted} more.',
+      TradeFailure.shares =>
+        'You own ${held.shares} shares of ${stock.symbol}.',
       _ => error?.message ?? submissionError,
     };
     return BlocListener<OrderBloc, Execution>(
@@ -199,15 +205,15 @@ class _TicketState extends State<Ticket> {
                       errorMaxLines: 3,
                       prefixIcon: IconButton(
                         tooltip: 'Decrease',
-                        onPressed: (qty ?? 0) > 1
-                            ? () => update(qty! - 1)
+                        onPressed: (qty?.shares ?? 0) > 1
+                            ? () => update(qty!.shares - 1)
                             : null,
                         icon: const Icon(Icons.remove),
                       ),
                       suffixIcon: IconButton(
                         tooltip: 'Increase',
-                        onPressed: (qty ?? 0) < maxQuantity
-                            ? () => update((qty ?? 0) + 1)
+                        onPressed: (qty?.shares ?? 0) < Quantity.maximum
+                            ? () => update((qty?.shares ?? 0) + 1)
                             : null,
                         icon: const Icon(Icons.add),
                       ),
@@ -227,16 +233,16 @@ class _TicketState extends State<Ticket> {
                       children: [
                         Detail(
                           buy ? 'Available cash' : 'Shares held',
-                          buy ? Money(account.balance).formatted : '$held',
+                          buy ? account.balance.formatted : '${held.shares}',
                         ),
                         const Divider(),
                         Detail(
                           buy ? 'Estimated cost' : 'Estimated proceeds',
-                          qty == null ? '—' : Money(value).formatted,
+                          qty == null ? '—' : value.formatted,
                         ),
                         Detail(
                           'Cash after trade',
-                          error == null ? Money(remaining).formatted : '—',
+                          error == null ? remaining.formatted : '—',
                         ),
                       ],
                     ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/trend.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
@@ -79,10 +79,10 @@ class StockRow extends StatelessWidget {
                                     Expanded(
                                       child: SizedBox(
                                         height: 32,
-                                        child: Trend(
-                                          market.recent(stock),
-                                          context.move(q.price - stock.close),
-                                        ),
+                                        child: Trend([
+                                          for (final p in market.recent(stock))
+                                            p.paise,
+                                        ], context.move(q.change.sign)),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -137,8 +137,8 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final q = widget.quote;
-    final delta = q.price - q.stock.close;
-    final tick = context.move(q.price - q.previous);
+    final delta = q.change;
+    final tick = context.move(q.tick);
     return RepaintBoundary(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -155,7 +155,7 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
                 child: child,
               ),
               child: Text(
-                Money(q.price).formatted,
+                q.price.formatted,
                 key: ValueKey('price-${q.stock.symbol}'),
                 style: digits.copyWith(fontSize: 16, letterSpacing: -.35),
               ),
@@ -168,14 +168,14 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  Money(delta).signed,
+                  delta.signed,
                   style: digits.copyWith(
                     fontSize: 12,
-                    color: context.move(delta),
+                    color: context.move(delta.sign),
                   ),
                 ),
                 const SizedBox(width: 5),
-                ChangeTag(percent(delta, q.stock.close), delta),
+                ChangeTag(delta.percentOf(q.stock.close), delta.sign),
               ],
             ),
           ),

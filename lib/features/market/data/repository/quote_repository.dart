@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
 import 'package:zto_trade_clone/features/market/data/models/market_tick.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
@@ -10,18 +11,11 @@ import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.d
 class Quotes implements MarketRepository {
   Quotes(MarketFeed feed, {DateTime Function() now = DateTime.now}) {
     _book = Map.unmodifiable({
-      for (final s in Stock.values)
-        s: (
-          stock: s,
-          price: s.close,
-          previous: s.close,
-          sequence: 0,
-          time: now(),
-        ),
+      for (final s in Stock.values) s: Quote.opening(s, now()),
     });
     _subscription = feed.ticks.listen((tick) {
       final s = tick.stock;
-      final q = (
+      final q = Quote(
         stock: s,
         price: tick.price,
         previous: latest(s).price,
@@ -40,15 +34,15 @@ class Quotes implements MarketRepository {
   }
 
   final _history = {
-    for (final s in Stock.values) s: <int>[s.close],
+    for (final s in Stock.values) s: <Money>[s.close],
   };
-  List<int> _composite = const [100000];
+  List<int> _composite = const [compositeBase];
 
-  List<int> _append(List<int> old, int value) =>
-      List<int>.unmodifiable([...old.skip(old.length >= 48 ? 1 : 0), value]);
+  List<T> _append<T>(List<T> old, T value) =>
+      List<T>.unmodifiable([...old.skip(old.length >= 48 ? 1 : 0), value]);
 
   @override
-  List<int> recent(Stock stock) => _history[stock]!;
+  List<Money> recent(Stock stock) => _history[stock]!;
 
   @override
   List<int> get composite => _composite;

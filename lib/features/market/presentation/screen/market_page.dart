@@ -28,7 +28,7 @@ class _MarketPageState extends State<MarketPage> {
   int _membership(MarketSnapshot quotes) {
     var mask = 0;
     for (final s in Stock.values) {
-      final delta = quotes[s]!.price - s.close;
+      final delta = quotes[s]!.change.sign;
       if (filter == _Filter.all ||
           (filter == _Filter.up ? delta > 0 : delta < 0)) {
         mask |= 1 << s.index;

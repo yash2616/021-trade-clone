@@ -11,7 +11,7 @@ final schema = OpenDatabaseOptions(
     );
     await db.insert('wallet', {
       'id': 1,
-      'balance': TradingAccount.initialBalance,
+      'balance': TradingAccount.initialBalance.paise,
     });
     await db.execute(
       'CREATE TABLE holdings (symbol TEXT PRIMARY KEY, quantity INTEGER NOT NULL CHECK(quantity>0), cost INTEGER NOT NULL CHECK(cost>0))',

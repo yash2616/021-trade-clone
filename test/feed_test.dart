@@ -17,10 +17,10 @@ void main() {
       final sub = feed.ticks.listen((tick) {
         seen.update(tick.stock, (n) => n + 1, ifAbsent: () => 1);
         expectSync(
-          tick.price,
+          tick.price.paise,
           inInclusiveRange(
-            tick.stock.close * 8 ~/ 10,
-            tick.stock.close * 12 ~/ 10,
+            tick.stock.close.paise * 8 ~/ 10,
+            tick.stock.close.paise * 12 ~/ 10,
           ),
         );
       });
@@ -39,9 +39,9 @@ void main() {
       feed.configure(scenario: Scenario.crossover, rate: 1);
       feed.setActive(true);
       t.elapse(const Duration(seconds: 1));
-      expect(quotes.latest(Stock.tcs).price, lessThan(Stock.tcs.close));
+      expect(quotes.latest(Stock.tcs).price < Stock.tcs.close, isTrue);
       t.elapse(const Duration(seconds: 3));
-      expect(quotes.latest(Stock.tcs).price, greaterThan(Stock.tcs.close));
+      expect(quotes.latest(Stock.tcs).price > Stock.tcs.close, isTrue);
       feed.configure(paused: true);
       final book = quotes.snapshot;
       t.elapse(const Duration(seconds: 1));

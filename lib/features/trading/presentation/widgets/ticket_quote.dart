@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/trend.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 
@@ -9,12 +10,12 @@ import '../../../market/domain/entity/quote.dart';
 class TicketQuote extends StatelessWidget {
   const TicketQuote(this.quote, this.history, {super.key});
   final Quote quote;
-  final List<int> history;
+  final List<Money> history;
 
   @override
   Widget build(BuildContext context) {
     final stock = quote.stock;
-    final delta = quote.price - stock.close;
+    final delta = quote.change;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -58,7 +59,7 @@ class TicketQuote extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        Money(quote.price).formatted,
+                        quote.price.formatted,
                         style: digits.copyWith(fontSize: 28, letterSpacing: -1),
                       ),
                     ),
@@ -66,8 +67,8 @@ class TicketQuote extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: ChangeTag(
-                        '${percent(delta, stock.close)} today',
-                        delta,
+                        '${delta.percentOf(stock.close)} today',
+                        delta.sign,
                       ),
                     ),
                   ],
@@ -77,14 +78,14 @@ class TicketQuote extends StatelessWidget {
                 flex: 5,
                 child: Semantics(
                   label:
-                      'Recent price trend, ${percent(quote.price - history.first, history.first)}',
+                      'Recent price trend, ${(quote.price - history.first).percentOf(history.first)}',
                   child: SizedBox(
                     height: 55,
                     child: Trend(
-                      history,
-                      context.move(delta),
+                      [for (final p in history) p.paise],
+                      context.move(delta.sign),
                       expanded: true,
-                      reference: stock.close,
+                      reference: stock.close.paise,
                     ),
                   ),
                 ),

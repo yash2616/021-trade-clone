@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:zto_trade_clone/core/domain/money.dart';
 import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
 import 'package:zto_trade_clone/features/market/data/models/market_tick.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
@@ -72,21 +73,22 @@ class MockMarketFeed implements MarketFeed {
       Scenario.bear => -1,
       _ => _random.nextBool() ? 1 : -1,
     };
+    final close = s.close.paise;
     final step =
         1 +
-        _random.nextInt(s.close ~/ (_scenario == Scenario.volatile ? 55 : 850));
+        _random.nextInt(close ~/ (_scenario == Scenario.volatile ? 55 : 850));
     // Alternate the two biggest per-share moves every three seconds.
     final next = _scenario == Scenario.crossover
-        ? s.close +
+        ? close +
               (s.index < 2
                   ? ((round ~/ (3 * _rate) + s.index).isEven ? 2500 : -2500)
                   : 0)
-        : (_prices[s]! + direction * step).clamp(
-            s.close * 8 ~/ 10,
-            s.close * 12 ~/ 10,
+        : (_prices[s]!.paise + direction * step).clamp(
+            close * 8 ~/ 10,
+            close * 12 ~/ 10,
           );
-    _prices[s] = next;
-    _output.add((stock: s, price: next));
+    _prices[s] = Money(next);
+    _output.add((stock: s, price: Money(next)));
   }
 
   @override

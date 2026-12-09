@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/core/services/database/contract/database_service.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
@@ -52,10 +53,10 @@ class SqlAccount implements AccountRepository {
       await tx.reset(account.balance);
       if (populate) {
         for (final stock in Stock.values) {
-          final order = (
+          final order = Order(
             stock: stock,
             side: Side.buy,
-            quantity: 10,
+            quantity: Quantity(10),
             price: stock.close,
             time: DateTime.now().toUtc(),
           );

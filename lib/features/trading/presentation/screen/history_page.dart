@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
@@ -65,12 +65,9 @@ class _HistoryPageState extends State<HistoryPage> {
                   style: title,
                 ),
                 subtitle: Text(
-                  '${o.quantity} × ${Money(o.price).formatted}\n${DateFormat('d MMM, HH:mm:ss').format(o.time.toLocal())}',
+                  '${o.quantity.shares} × ${o.price.formatted}\n${DateFormat('d MMM, HH:mm:ss').format(o.time.toLocal())}',
                 ),
-                trailing: Text(
-                  Money(o.quantity * o.price).formatted,
-                  style: digits,
-                ),
+                trailing: Text(o.value.formatted, style: digits),
               );
             },
           );

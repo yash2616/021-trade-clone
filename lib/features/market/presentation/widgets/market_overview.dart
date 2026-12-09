@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
 import 'package:zto_trade_clone/core/trend.dart';
 import 'package:zto_trade_clone/core/ui.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
+import 'package:zto_trade_clone/features/market/domain/usecase/composite_level.dart';
 
 class MarketOverview extends StatelessWidget {
   const MarketOverview({super.key});
@@ -20,8 +21,8 @@ class MarketOverview extends StatelessWidget {
           final history = snapshot.requireData;
           final value = history.last;
           final quotes = market.snapshot.values;
-          final up = quotes.where((q) => q.price > q.stock.close).length;
-          final down = quotes.where((q) => q.price < q.stock.close).length;
+          final up = quotes.where((q) => q.change.isPositive).length;
+          final down = quotes.where((q) => q.change.sign < 0).length;
           const coral = Color(0xffffa5b5);
           return Panel(
             Column(
@@ -65,7 +66,7 @@ class MarketOverview extends StatelessWidget {
                         children: [
                           FittedBox(
                             child: Text(
-                              Money(value).formatted.substring(1),
+                              points(value),
                               style: digits.copyWith(
                                 fontSize: 31,
                                 letterSpacing: -1,
@@ -75,10 +76,10 @@ class MarketOverview extends StatelessWidget {
                           const SizedBox(height: 4),
                           FittedBox(
                             child: Text(
-                              '${percent(value - 100000, 100000)}  today',
+                              '${percent(value - compositeBase, compositeBase)}  today',
                               style: digits.copyWith(
                                 fontSize: 13,
-                                color: value >= 100000 ? mint : coral,
+                                color: value >= compositeBase ? mint : coral,
                               ),
                             ),
                           ),
@@ -96,7 +97,7 @@ class MarketOverview extends StatelessWidget {
                             history,
                             const Color(0xffb7afff),
                             expanded: true,
-                            reference: 100000,
+                            reference: compositeBase,
                           ),
                         ),
                       ),
