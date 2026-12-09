@@ -1,6 +1,14 @@
 # Verification · 9 December 2026
 
-## Functional checks
+## Redesigned app
+
+- Static analysis passed and all 16 local tests passed. The added analytics test verifies fan-out to multiple providers and failure isolation.
+- The Android native test covers company search, the watchlist edit mode, order execution and reopening the database.
+
+- The iPhone 17 Pro simulator passed the redesigned walkthrough and captured all six screens.
+- A 10-second-per-rate rerun on the same Android emulator delivered 9.95, 50.04 and 100.04 ticks/s, with one portfolio quote subscription. The debug emulator still exceeded its frame budget during scrolling. Physical profile-mode performance remains unverified.
+
+## Initial implementation checks
 
 - Flutter 3.47.1 stable, Dart 3.13.1 — all 15 local tests passed. Static analysis reported no issues. The tests include 10,000 seeded order attempts, a forced transaction rollback, a submission price race and a burst of 100 ticks producing a single portfolio update.
 - Flutter 3.47.5 stable, Dart 3.13.4 — a local clone resolved its locked dependencies, passed analysis and built the Android debug APK. The clone was made when the suite contained 13 tests, all of which passed.
@@ -8,9 +16,9 @@
 - The iPhone 17 Pro simulator (iOS 26.0) passed the extended walkthrough. The Pixel 8 Pro Android emulator passed the trading and persistence flow. The six README screenshots came from the simulator.
 - The generated GitHub Actions workflow has not run on GitHub. No remote repository was configured.
 
-## Stress run
+## Baseline stress run
 
-The local Android test scrolled all ten holdings in a debug build on a headless Pixel 8 Pro emulator (1344 × 2992, 60 Hz, SwiftShader software graphics). Each rate ran for at least 60 seconds. A simulator recording and other development work ran on the same host.
+Before the visual redesign, the local Android test scrolled all ten holdings in a debug build on a headless Pixel 8 Pro emulator (1344 × 2992, 60 Hz, SwiftShader software graphics). Each rate ran for at least 60 seconds. A simulator recording and other development work ran on the same host.
 
 | Target ticks/s | Observed ticks/s | Frames | Build P95 | Raster P95 | Over budget | End RSS |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
