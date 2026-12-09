@@ -31,14 +31,17 @@ class ListsBloc extends Bloc<WatchlistsEvent, ListState> {
         ));
         return;
       }
+      final edit = (event as EditList).edit;
+      // Show the result straight away, so a dragged row stays where it was
+      // dropped. Only creating a list waits, because SQLite assigns its id.
+      final optimistic = _apply(before.lists, edit);
       emit((
-        lists: before.lists,
-        busy: true,
+        lists: optimistic ?? before.lists,
+        busy: optimistic == null,
         error: null,
         selected: before.selected,
       ));
       try {
-        final edit = (event as EditList).edit;
         final lists = await editWatchlist(edit);
         analytics.track(AnalyticsEvent.watchlistChanged, {
           'operation': switch (edit) {
@@ -64,4 +67,23 @@ class ListsBloc extends Bloc<WatchlistsEvent, ListState> {
       }
     }, transformer: sequential());
   }
+
+  static List<Watchlist>? _apply(List<Watchlist> lists, Edit edit) =>
+      switch (edit) {
+        NameList(id: 0) => null,
+        NameList(:final id, :final name) => [
+          for (final l in lists)
+            l.id == id ? (id: l.id, name: name.trim(), stocks: l.stocks) : l,
+        ],
+        DeleteList(:final id) => [
+          for (final l in lists)
+            if (l.id != id) l,
+        ],
+        SetStocks(:final id, :final stocks) => [
+          for (final l in lists)
+            l.id == id
+                ? (id: l.id, name: l.name, stocks: List.unmodifiable(stocks))
+                : l,
+        ],
+      };
 }
