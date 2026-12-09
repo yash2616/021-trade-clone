@@ -3,59 +3,74 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:zto_trade_clone/core/services/analytics/contract/analytics.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_cubit.dart';
-import 'package:zto_trade_clone/features/holdings/presentation/screen/holdings.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_bloc.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/bloc/portfolio_event.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/navigation/holdings_navigator.dart';
+import 'package:zto_trade_clone/features/holdings/presentation/screen/holdings_page.dart';
+import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
 import 'package:zto_trade_clone/features/market/presentation/screen/market_page.dart';
 import 'package:zto_trade_clone/features/market/presentation/widgets/stock_search.dart';
 import 'package:zto_trade_clone/features/trading/domain/repository/account_repository.dart';
+import 'package:zto_trade_clone/features/trading/domain/usecase/place_order.dart';
 import 'package:zto_trade_clone/features/trading/presentation/screen/history_page.dart';
 import 'package:zto_trade_clone/features/watchlist/presentation/bloc/watchlists_bloc.dart';
-import 'package:zto_trade_clone/features/watchlist/presentation/screen/watchlists.dart';
+import 'package:zto_trade_clone/features/watchlist/presentation/screen/watchlists_page.dart';
 
-import '../core/brand.dart';
-import '../core/ui.dart';
-import '../features/watchlist/domain/usecase/edit_watchlist.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
+
 import 'console.dart';
-import 'session.dart';
+import 'di/app_dependencies.dart';
+import 'navigation/app_navigator.dart';
 
 class TradeApp extends StatelessWidget {
-  const TradeApp(this.session, {super.key});
-  final Session session;
+  const TradeApp(this.dependencies, {super.key});
+  final AppDependencies dependencies;
   @override
-  Widget build(BuildContext context) => MultiRepositoryProvider(
-    providers: [
-      RepositoryProvider<AnalyticsService>.value(value: session.analytics),
-      RepositoryProvider<MarketRepository>.value(value: session.quotes),
-      RepositoryProvider<AccountRepository>.value(value: session.account),
-    ],
-    child: MultiBlocProvider(
+  Widget build(BuildContext context) {
+    final d = dependencies;
+    const navigator = AppNavigator();
+    return MultiRepositoryProvider(
       providers: [
-        BlocProvider(
-          create: (_) => ListsBloc(
-            EditWatchlist(session.lists),
-            session.initial,
-            session.analytics,
-          ),
-        ),
-        BlocProvider(
-          create: (_) => PortfolioCubit(session.account, session.quotes),
-        ),
+        RepositoryProvider<AnalyticsService>.value(value: d.analytics),
+        RepositoryProvider<MarketRepository>.value(value: d.market),
+        RepositoryProvider<AccountRepository>.value(value: d.account),
+        RepositoryProvider<MarketFeedControl>.value(value: d.feedControl),
+        RepositoryProvider<PlaceOrder>.value(value: d.placeOrder),
+        RepositoryProvider<MarketNavigator>.value(value: navigator),
+        RepositoryProvider<HoldingsNavigator>.value(value: navigator),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: '021 Trade',
-        theme: tradeTheme(Brightness.light),
-        darkTheme: tradeTheme(Brightness.dark),
-        home: Home(session),
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => WatchlistsBloc(
+              d.editWatchlist,
+              d.initialWatchlists,
+              d.analytics,
+            ),
+          ),
+          BlocProvider(
+            create: (_) =>
+                PortfolioBloc(d.account, d.market)
+                  ..add(const PortfolioSubscriptionRequested()),
+          ),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: '021 Trade',
+          theme: tradeTheme(Brightness.light),
+          darkTheme: tradeTheme(Brightness.dark),
+          home: Home(d),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class Home extends StatefulWidget {
-  const Home(this.session, {super.key});
-  final Session session;
+  const Home(this.dependencies, {super.key});
+  final AppDependencies dependencies;
   @override
   State<Home> createState() => _HomeState();
 }
@@ -66,7 +81,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
-    final feed = widget.session.feed;
+    final feed = widget.dependencies.feedControl;
     lifecycle = AppLifecycleListener(
       onStateChange: (state) =>
           feed.setActive(state == AppLifecycleState.resumed),
@@ -78,12 +93,12 @@ class _HomeState extends State<Home> {
   @override
   void dispose() {
     lifecycle.dispose();
-    widget.session.feed.setActive(false);
+    widget.dependencies.feedControl.setActive(false);
     super.dispose();
   }
 
   void _trackTab() =>
-      widget.session.analytics.track(AnalyticsEvent.screenOpened, {
+      widget.dependencies.analytics.track(AnalyticsEvent.screenOpened, {
         'screen': const ['market', 'watchlists', 'holdings'][tab],
       });
 
@@ -98,14 +113,14 @@ class _HomeState extends State<Home> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => Console(widget.session),
+      builder: (_) => Console(widget.dependencies),
     );
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final paused = widget.session.feed.paused;
+    final paused = widget.dependencies.feedControl.paused;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 66,
@@ -179,8 +194,8 @@ class _HomeState extends State<Home> {
             constraints: const BoxConstraints(maxWidth: 660),
             child: switch (tab) {
               0 => const MarketPage(),
-              1 => const Watchlists(),
-              _ => Holdings(() => select(0)),
+              1 => const WatchlistsPage(),
+              _ => HoldingsPage(() => select(0)),
             },
           ),
         ),

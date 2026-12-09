@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 
 import '../../domain/entity/portfolio_snapshot.dart';
-import '../bloc/portfolio_cubit.dart';
+import '../bloc/portfolio_bloc.dart';
+import '../bloc/portfolio_state.dart';
 
 class PortfolioSummary extends StatelessWidget {
   const PortfolioSummary({super.key});
@@ -13,17 +15,19 @@ class PortfolioSummary extends StatelessWidget {
   @override
   Widget build(
     BuildContext context,
-  ) => BlocSelector<PortfolioCubit, PortfolioSnapshot, Totals>(
+  ) => BlocSelector<PortfolioBloc, PortfolioState, Totals>(
     selector: (state) => state.totals,
     builder: (context, totals) {
       final change = totals.profit;
-      final color = change == 0
+      final color = change.sign == 0
           ? Colors.white70
-          : change > 0
+          : change.isPositive
           ? mint
           : const Color(0xffffa5b5);
       final allocated = totals.value + totals.balance;
-      final fraction = allocated > 0 ? totals.value / allocated : 0.0;
+      final fraction = allocated.isPositive
+          ? totals.value.paise / allocated.paise
+          : 0.0;
       return Padding(
         padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
         child: Panel(
@@ -49,7 +53,7 @@ class PortfolioSummary extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  Money(totals.value).formatted,
+                  totals.value.formatted,
                   style: digits.copyWith(fontSize: 34, letterSpacing: -1.3),
                 ),
               ),
@@ -57,7 +61,7 @@ class PortfolioSummary extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  '${Money(change).signed}  (${percent(change, totals.invested)})  unrealized',
+                  '${change.signed}  (${change.percentOf(totals.invested)})  unrealized',
                   style: digits.copyWith(fontSize: 13, color: color),
                 ),
               ),
@@ -99,9 +103,9 @@ class PortfolioSummary extends StatelessWidget {
 }
 
 class _Amount extends StatelessWidget {
-  const _Amount(this.label, this.paise);
+  const _Amount(this.label, this.amount);
   final String label;
-  final int paise;
+  final Money amount;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,10 +113,7 @@ class _Amount extends StatelessWidget {
       Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
       const SizedBox(height: 4),
       FittedBox(
-        child: Text(
-          Money(paise).formatted,
-          style: digits.copyWith(fontSize: 15),
-        ),
+        child: Text(amount.formatted, style: digits.copyWith(fontSize: 15)),
       ),
     ],
   );

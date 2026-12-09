@@ -1,56 +1,80 @@
-import 'package:zto_trade_clone/core/money.dart';
+import 'package:equatable/equatable.dart';
+
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/holding.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/order.dart';
 import 'package:zto_trade_clone/features/trading/domain/entity/trade_failure.dart';
-import 'package:zto_trade_clone/features/trading/domain/usecase/parse_quantity.dart';
 
-class TradingAccount {
-  static const initialBalance = 100000000;
+/// Cash and holdings. Immutable: [execute] returns the next account.
+final class TradingAccount extends Equatable {
+  static const initialBalance = Money(100000000);
+
+  /// Prices above this are rejected, which keeps every total inside int64.
+  static const maximumPrice = Money(100000000);
+  static const _maximumBalance = Money(9000000000000000000);
+
   const TradingAccount.empty() : balance = initialBalance, holdings = const {};
   TradingAccount(this.balance, Map<Stock, Holding> positions)
     : holdings = Map.unmodifiable(positions);
-  final int balance;
+
+  final Money balance;
   final Map<Stock, Holding> holdings;
 
-  int held(Stock s) => holdings[s]?.quantity ?? 0;
+  Quantity held(Stock s) => holdings[s]?.quantity ?? Quantity.zero;
 
   TradingAccount execute(Order order) {
     final error = validate(order);
     if (error != null) throw error;
     final s = order.stock;
     final buy = order.side == Side.buy;
-    final value = order.quantity * order.price;
-    final oldCost = holdings[s]?.cost ?? 0;
-    final remaining = held(s) + (buy ? order.quantity : -order.quantity);
+    final value = order.value;
+    final owned = held(s);
+    final oldCost = holdings[s]?.cost ?? Money.zero;
+    final remaining = buy ? owned + order.quantity : owned - order.quantity;
     final positions = {...holdings};
-    if (remaining == 0) {
+    if (remaining.isZero) {
       positions.remove(s);
     } else {
       final cost = buy
           ? oldCost + value
-          : oldCost - roundedRatio(oldCost, order.quantity, held(s));
-      positions[s] = (stock: s, quantity: remaining, cost: cost);
+          : oldCost - oldCost.proportion(order.quantity.shares, owned.shares);
+      positions[s] = Holding(stock: s, quantity: remaining, cost: cost);
     }
-    return TradingAccount(balance + (buy ? -value : value), positions);
+    return TradingAccount(buy ? balance - value : balance + value, positions);
   }
 
-  TradeFailure? validate(Order order) {
-    if (order.quantity < 1 || order.quantity > maxQuantity) {
-      return TradeFailure.quantity;
-    }
-    if (order.price <= 0 || order.price > 100000000) return TradeFailure.price;
-    if (order.side == Side.buy) {
-      if (order.quantity > balance ~/ order.price) return TradeFailure.funds;
-      if (held(order.stock) + order.quantity > maxQuantity) {
+  TradeFailure? validate(Order order) =>
+      check(order.stock, order.side, order.quantity, order.price);
+
+  /// Why an order of [quantity] [stock] at [price] would be rejected, or
+  /// `null` if this account can fill it.
+  TradeFailure? check(Stock stock, Side side, Quantity quantity, Money price) {
+    if (!price.isPositive || price > maximumPrice) return TradeFailure.price;
+    if (quantity.isZero) return TradeFailure.quantity;
+    if (side == Side.buy) {
+      if (quantity.shares > balance.countOf(price)) return TradeFailure.funds;
+      if (held(stock).shares + quantity.shares > Quantity.maximum) {
         return TradeFailure.limit;
       }
     } else {
-      if (order.quantity > held(order.stock)) return TradeFailure.shares;
-      if (balance > 9000000000000000000 - order.price * order.quantity) {
+      if (quantity > held(stock)) return TradeFailure.shares;
+      if (balance > _maximumBalance - price * quantity) {
         return TradeFailure.limit;
       }
     }
     return null;
   }
+
+  /// The most shares of [stock] this account can buy at [price], or sell.
+  Quantity maximumFor(Stock stock, Side side, Money price) => switch (side) {
+    Side.buy => Quantity(
+      balance.countOf(price).clamp(0, Quantity.maximum - held(stock).shares),
+    ),
+    Side.sell => held(stock),
+  };
+
+  @override
+  List<Object> get props => [balance, holdings];
 }

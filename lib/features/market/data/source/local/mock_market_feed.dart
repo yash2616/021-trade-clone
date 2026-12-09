@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:zto_trade_clone/features/market/data/api/market_feed.dart';
+import 'package:zto_trade_clone/core/domain/money.dart';
+import 'package:zto_trade_clone/features/market/data/source/market_feed.dart';
 import 'package:zto_trade_clone/features/market/data/models/market_tick.dart';
+import 'package:zto_trade_clone/features/market/domain/entity/market_scenario.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
+import 'package:zto_trade_clone/features/market/domain/repository/market_feed_control.dart';
 
-enum Scenario { normal, bull, bear, volatile, crossover }
-
-class MockMarketFeed implements MarketFeed {
+class MockMarketFeed implements MarketFeed, MarketFeedControl {
   MockMarketFeed({int seed = 21}) : _random = Random(seed);
   final Random _random;
   final _output = StreamController<MarketTick>.broadcast(sync: true);
@@ -15,17 +16,28 @@ class MockMarketFeed implements MarketFeed {
   Timer? _timer;
   int _index = 0;
   int _rate = 1;
+  @override
   int get rate => _rate;
-  Scenario _scenario = Scenario.normal;
-  Scenario get scenario => _scenario;
+  MarketScenario _scenario = MarketScenario.normal;
+  @override
+  MarketScenario get scenario => _scenario;
   bool _active = false;
   bool _paused = false;
+  @override
   bool get paused => _paused;
+
+  /// Each rate divides the 100 ms market round evenly.
+  @override
+  List<int> get supportedRates => const [1, 2, 5, 10];
 
   @override
   Stream<MarketTick> get ticks => _output.stream;
 
-  void configure({int? rate, Scenario? scenario, bool? paused}) {
+  @override
+  void configure({int? rate, MarketScenario? scenario, bool? paused}) {
+    if (rate != null && !supportedRates.contains(rate)) {
+      throw ArgumentError.value(rate, 'rate', 'Unsupported tick rate');
+    }
     _rate = rate ?? _rate;
     _paused = paused ?? _paused;
     if (scenario != null) {
@@ -68,25 +80,28 @@ class MockMarketFeed implements MarketFeed {
     final s = Stock.values[_index % Stock.values.length];
     final round = _index++ ~/ Stock.values.length;
     final direction = switch (_scenario) {
-      Scenario.bull => 1,
-      Scenario.bear => -1,
+      MarketScenario.bull => 1,
+      MarketScenario.bear => -1,
       _ => _random.nextBool() ? 1 : -1,
     };
+    final close = s.close.paise;
     final step =
         1 +
-        _random.nextInt(s.close ~/ (_scenario == Scenario.volatile ? 55 : 850));
+        _random.nextInt(
+          close ~/ (_scenario == MarketScenario.volatile ? 55 : 850),
+        );
     // Alternate the two biggest per-share moves every three seconds.
-    final next = _scenario == Scenario.crossover
-        ? s.close +
+    final next = _scenario == MarketScenario.crossover
+        ? close +
               (s.index < 2
                   ? ((round ~/ (3 * _rate) + s.index).isEven ? 2500 : -2500)
                   : 0)
-        : (_prices[s]! + direction * step).clamp(
-            s.close * 8 ~/ 10,
-            s.close * 12 ~/ 10,
+        : (_prices[s]!.paise + direction * step).clamp(
+            close * 8 ~/ 10,
+            close * 12 ~/ 10,
           );
-    _prices[s] = next;
-    _output.add((stock: s, price: next));
+    _prices[s] = Money(next);
+    _output.add((stock: s, price: Money(next)));
   }
 
   @override

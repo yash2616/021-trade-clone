@@ -5,8 +5,9 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/app/app.dart';
-import 'package:zto_trade_clone/app/session.dart';
-import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/app/di/app_dependencies.dart';
+import 'package:zto_trade_clone/core/domain/quantity.dart';
+import 'package:zto_trade_clone/app/database.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 
 void main() {
@@ -21,8 +22,8 @@ void main() {
       addTearDown(t.testTextInput.unregister);
       final file = path.join(await getDatabasesPath(), 'walkthrough-test.db');
       await deleteDatabase(file);
-      var session = await Session.open(
-        await SqliteDatabaseService.open(databaseFactory, location: file),
+      var session = await AppDependencies.open(
+        await openAppDatabase(databaseFactory, location: file),
       );
       Future<void> pause([int seconds = 2]) async {
         await t.pump(Duration(milliseconds: demo ? seconds * 1000 : 550));
@@ -142,7 +143,7 @@ void main() {
       await tap(find.text('Done'));
       await pause(4);
       await shot('watchlists');
-      final saved = (await session.lists.read()).last;
+      final saved = (await session.watchlists.read()).last;
       expect(saved.stocks, [Stock.tcs, Stock.reliance, Stock.hdfc, Stock.itc]);
       await tap(find.text('RELIANCE'));
       await quantity('99999');
@@ -156,7 +157,7 @@ void main() {
       await trade('TCS', '8');
       await nav('Holdings');
       await shot('holdings');
-      expect(session.account.current.held(Stock.reliance), 15);
+      expect(session.account.current.held(Stock.reliance), Quantity(15));
       await tap(find.text('Sort · P&L'));
       await tap(find.text('Symbol'));
       await tap(find.byTooltip('Reverse order'));
@@ -166,25 +167,25 @@ void main() {
       await quantity('5');
       await fill();
       await tap(find.text('Done'));
-      expect(session.account.current.held(Stock.reliance), 10);
+      expect(session.account.current.held(Stock.reliance), Quantity(10));
       await tap(find.text('TCS'));
       await tap(find.textContaining('Sell all'));
       await fill();
       await tap(find.text('Done'));
-      expect(session.account.current.held(Stock.tcs), 0);
+      expect(session.account.current.held(Stock.tcs), Quantity.zero);
       await tap(find.byTooltip('Order history'));
       await shot('history');
       final before = session.account.current;
       await close();
-      session = await Session.open(
-        await SqliteDatabaseService.open(databaseFactory, location: file),
+      session = await AppDependencies.open(
+        await openAppDatabase(databaseFactory, location: file),
       );
       await launch();
       await nav('Holdings');
       expect(session.account.current.balance, before.balance);
       expect(session.account.current.holdings, before.holdings);
       expect(await session.account.history(), hasLength(5));
-      expect(session.initial.last.stocks, saved.stocks);
+      expect(session.initialWatchlists.last.stocks, saved.stocks);
       await nav('Watchlists');
       await tap(find.text('Long term'));
       expect(find.text('RELIANCE'), findsOneWidget);
@@ -192,7 +193,7 @@ void main() {
       await tap(find.byType(PopupMenuButton<String>));
       await tap(find.text('Delete'));
       await tap(find.text('Delete'));
-      expect((await session.lists.read()).single.name, 'Long term');
+      expect((await session.watchlists.read()).single.name.value, 'Long term');
       await nav('Holdings');
       if (demo) {
         await t.longPress(find.text('Holdings').first);

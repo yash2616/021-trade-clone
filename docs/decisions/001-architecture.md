@@ -1,7 +1,7 @@
 # 001 · Feature boundaries and state
 
-**Decision** — Keep Dart-only trading rules, portfolio projections and repository contracts separate from Flutter. The application constructs a session, provides its dependencies above the navigator and disposes them together. Each test can create a separate session.
+**Decision** — Keep Dart-only trading rules, portfolio projections and repository contracts separate from Flutter. The composition root (`AppDependencies`) builds the dependencies once, provides them above the navigator as interfaces and disposes them together. Each test can build a separate graph. Layer and dependency rules are in [006](006-clean-architecture.md).
 
-Watchlist events are processed sequentially. The ticket accepts one submission at a time. Quote and portfolio Cubits represent ongoing observations. A receipt belongs to a single route and cannot trigger navigation in another ticket.
+Watchlist events are processed sequentially and shown optimistically, then rolled back if saving fails. All presentation state is held by Blocs, each with a sealed event type and its own state type in `*_event.dart` and `*_state.dart`; the architecture test rejects Cubits. Widgets only add events, so every change to the screen has a name that can be logged and tested. The ticket's form rules live in `TicketBloc`, and `OrderBloc` accepts one submission at a time. `QuoteBloc` and `PortfolioBloc` follow live data once their `…SubscriptionRequested` event arrives, and stop when they close. The portfolio projects a burst of ticks once per frame through its own `PortfolioFrameStarted` event. A receipt belongs to a single route and cannot trigger navigation in another ticket.
 
 **Trade-off** — A single application-wide state object would be smaller initially. Separating models by rate of change keeps form input, persisted orders and frequent quotes independent and allows narrow widget subscriptions.

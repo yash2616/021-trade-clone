@@ -18,14 +18,14 @@ A Flutter paper-trading app for Android and iOS. Start with ₹10,00,000 in virt
 
 ## Run
 
-Use Flutter stable with Dart 3.13.1 or newer and a configured Android or iOS device. The project was developed with Flutter 3.47.1. No credentials, backend, code generation or FVM configuration are needed.
+Use Flutter stable with Dart 3.13.1 or newer. The app runs on Android, iOS and macOS, so a Mac with no simulator or phone attached can still run it as a desktop app. The project was developed with Flutter 3.47.1. No credentials, backend, code generation or FVM configuration are needed.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-If multiple devices are connected, choose a mobile target. The generated web scaffold is outside the supported targets. The app follows the system theme and reduced-motion preference.
+If several devices are connected, `flutter run` asks which one to use. There is no web target: SQLite storage needs a native platform, so the web scaffold was removed to stop `flutter run` from picking Chrome. The app follows the system theme and reduced-motion preference.
 
 ## Try the four features
 
@@ -38,7 +38,7 @@ Close and relaunch the app to check lists, their ordering, cash, holdings and re
 
 ## Debug controls
 
-Long-press the page title in a debug build. The console reports measured tick throughput and active quote subscriptions. Pause the feed or select 1, 5 or 10 ticks per stock per second. Try bull, bear or high-volatility scenarios.
+Long-press the page title in a debug build. The console reports measured tick throughput and active quote subscriptions. Pause the feed or select 1, 2, 5 or 10 ticks per stock per second. Try bull, bear or high-volatility scenarios.
 
 For a reproducible sorting check, choose **Populate all holdings**, confirm, select **P&L crossover** and return to Holdings with P&L descending. RELIANCE and TCS exchange ranks every three seconds. **Populate all holdings** and **Reset demo account** replace local orders, holdings and cash after confirmation. Watchlists are preserved.
 
@@ -67,30 +67,32 @@ flowchart LR
   Portfolio --> Summary[Totals and keyed holdings]
 ```
 
-Feature directories group code by its role.
+Each feature has `domain/` (plain Dart), `data/` (storage and the mock feed) and `presentation/` (blocs and widgets). Imports only point inwards, features depend on each other along one acyclic graph, and `test/architecture_test.dart` fails the build if a rule is broken. See [decision 006](docs/decisions/006-clean-architecture.md).
 
 ```text
 lib/
-├── app/                         Composition and lifecycle
-├── core/services/
-│   ├── analytics/               Provider contract, hub and adapters
-│   └── database/                Service contract, SQLite adapter and schema
-└── features/
-    ├── market/
-    ├── watchlist/
-    ├── trading/
-    └── holdings/
+├── app/
+│   ├── di/app_dependencies.dart   Composition root: the only place that names concrete classes
+│   ├── navigation/                Implements each feature's navigator interface
+│   └── database.dart              Opens SQLite with every feature's migrations
+├── core/
+│   ├── domain/                    Money, Quantity, Result
+│   ├── presentation/              Formatting and the design system
+│   └── services/                  Database and analytics contracts and adapters
+└── features/                      market ← watchlist, market ← trading ← holdings
+    └── <feature>/
+        ├── domain/                Entities, value objects, repository interfaces, use cases
+        ├── data/                  Repository implementations, local sources, migrations
+        └── presentation/          Blocs, screens, widgets, navigator interfaces
 ```
 
-Within each feature, `data/` holds API contracts, models, repository implementations and local sources in their own directories as needed. `domain/` holds entities, repository contracts and use cases. `presentation/` holds state management, screens and widgets. Event-driven BLoCs separate their events and state. Market has a feed API contract backed by a mock source. Holdings derives its values from the account and market repositories. The simulator uses local sources throughout.
-
-The composition root owns the feed and database for one app session. The SQLite adapter is the only production component that opens databases and wraps native transactions. Features receive the database service through their local data sources. Analytics events flow through one `AnalyticsService`. Its hub can fan events out to several `AnalyticsProvider` adapters. The default composition uses console logging in debug and an empty provider list in release. Add an SDK by supplying a callback or implementing the provider contract at the composition root. Constructor-injected contracts isolate pure Dart business rules from SQLite and Flutter. A stock subscription immediately receives the current quote. The account repository publishes after a successful commit. The portfolio derives all rows and totals from one snapshot and batches tick-driven projections to one per display frame.
+`AppDependencies` builds the feed, database and repositories once per app session and hands them to the widget tree as interfaces. Repositories return `Result<T, Failure>` for expected failures, so blocs handle every outcome with an exhaustive `switch`. Each feature declares its own tables as versioned migrations. The debug console controls the simulator through `MarketFeedControl` and `MarketDiagnostics` rather than the mock classes. Analytics events flow through one `AnalyticsService`, whose hub can fan events out to several providers; debug builds log to the console and release builds send nothing. A stock subscription immediately receives the current quote. The account repository publishes after a successful commit. The portfolio derives all rows and totals from one snapshot and batches tick-driven projections to one per display frame.
 
 The wallet, executed prices and remaining investment are integer paise. A buy adds its fill value to cost. A partial sale removes a proportional amount rounded half-up once. A full exit clears the position. Average price is rounded only for display. P&L is unrealized and the total percentage uses total invested cost. Sales credit the wallet. No leverage, brokerage, taxes or short selling are simulated.
 
 ### Decision records
 
-[Architecture](docs/decisions/001-architecture.md) · [Money](docs/decisions/002-money.md) · [Quotes](docs/decisions/003-quotes.md) · [Transactions](docs/decisions/004-storage.md) · [Rendering](docs/decisions/005-rendering.md)
+[Architecture](docs/decisions/001-architecture.md) · [Money](docs/decisions/002-money.md) · [Quotes](docs/decisions/003-quotes.md) · [Transactions](docs/decisions/004-storage.md) · [Rendering](docs/decisions/005-rendering.md) · [Clean architecture](docs/decisions/006-clean-architecture.md)
 
 ## Verify
 
@@ -98,10 +100,10 @@ The wallet, executed prices and remaining investment are integer paise. A buy ad
 dart format --output=none --set-exit-if-changed lib test integration_test test_driver tool
 flutter analyze
 flutter test --coverage
-flutter test integration_test/trading_test.dart -d <mobile-device-id>
+flutter test integration_test/trading_test.dart -d <device-id>   # a phone, a simulator or macos
 ```
 
-The tests cover 10,000 seeded order attempts, fractional input, competing buys, a forced SQL rollback, switching quote subscriptions, row isolation, live ranking, both themes and duplicate submission. The native test uses its own database, tears down the app, closes SQLite and reopens it before checking the restored account. Pass `--dart-define=WALKTHROUGH=true` to the native test for a paced demonstration with stress controls.
+The tests cover the layer rules, 10,000 seeded order attempts, database upgrades and damaged rows, optimistic watchlist edits and rollback, live ticket estimates, fractional input, competing buys, a forced SQL rollback, switching quote subscriptions, row isolation, live ranking, both themes and duplicate submission. The native test uses its own database, tears down the app, closes SQLite and reopens it before checking the restored account. Pass `--dart-define=WALKTHROUGH=true` to the native test for a paced demonstration with stress controls.
 
 The [CI workflow](.github/workflows/flutter.yml) checks formatting, analysis and tests, then builds an Android debug APK and uploads it with coverage.
 

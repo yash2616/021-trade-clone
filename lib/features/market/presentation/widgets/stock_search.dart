@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 Future<void> searchStocks(BuildContext context) async {
   var search = '';
@@ -39,7 +41,7 @@ Future<void> searchStocks(BuildContext context) async {
                 const SizedBox(height: 10),
                 Expanded(
                   child: stocks.isEmpty
-                      ? const Empty(
+                      ? const EmptyState(
                           Icons.search_off,
                           'No stocks found',
                           'Try a symbol or company name.',
@@ -49,7 +51,7 @@ Future<void> searchStocks(BuildContext context) async {
                           itemBuilder: (_, i) {
                             final s = stocks[i];
                             return ListTile(
-                              leading: BadgeMark(s),
+                              leading: StockBadge(s),
                               title: Text(s.symbol, style: title),
                               subtitle: Text(s.company),
                               trailing: const Icon(Icons.arrow_outward),
@@ -65,5 +67,7 @@ Future<void> searchStocks(BuildContext context) async {
       },
     ),
   );
-  if (result != null && context.mounted) openTicket(context, result);
+  if (result != null && context.mounted) {
+    context.read<MarketNavigator>().openStock(context, result);
+  }
 }

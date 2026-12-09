@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import 'package:zto_trade_clone/core/money.dart';
-import 'package:zto_trade_clone/core/trend.dart';
-import 'package:zto_trade_clone/core/ui.dart';
+import 'package:zto_trade_clone/core/presentation/format.dart';
+import 'package:zto_trade_clone/core/presentation/design_system/design_system.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/quote.dart';
 import 'package:zto_trade_clone/features/market/domain/entity/stock.dart';
 import 'package:zto_trade_clone/features/market/domain/repository/market_repository.dart';
-import 'package:zto_trade_clone/features/market/presentation/bloc/quote_cubit.dart';
-import 'package:zto_trade_clone/features/trading/presentation/screen/ticket.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_bloc.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_event.dart';
+import 'package:zto_trade_clone/features/market/presentation/bloc/quote_state.dart';
+import 'package:zto_trade_clone/features/market/presentation/navigation/market_navigator.dart';
+import 'package:zto_trade_clone/features/market/presentation/widgets/stock_badge.dart';
 
 class StockRow extends StatelessWidget {
   const StockRow(this.stock, {super.key, this.leading, this.trailing});
@@ -21,7 +23,9 @@ class StockRow extends StatelessWidget {
     return Column(
       children: [
         InkWell(
-          onTap: editing ? null : () => openTicket(context, stock),
+          onTap: editing
+              ? null
+              : () => context.read<MarketNavigator>().openStock(context, stock),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: editing ? 4 : 18,
@@ -38,7 +42,7 @@ class StockRow extends StatelessWidget {
                     if (editing)
                       leading!
                     else ...[
-                      BadgeMark(stock, size: 37),
+                      StockBadge(stock, size: 37),
                       const SizedBox(width: 10),
                     ],
                     Expanded(
@@ -70,23 +74,33 @@ class StockRow extends StatelessWidget {
                     Expanded(
                       flex: chart ? 59 : 54,
                       child: BlocProvider(
-                        create: (_) => QuoteCubit(market, stock),
-                        child: BlocBuilder<QuoteCubit, Quote>(
-                          builder: (context, q) => !chart
-                              ? _Price(q)
+                        create: (_) =>
+                            QuoteBloc(market, stock)
+                              ..add(const QuoteSubscriptionRequested()),
+                        child: BlocBuilder<QuoteBloc, QuoteState>(
+                          builder: (context, state) => !chart
+                              ? _Price(state.quote)
                               : Row(
                                   children: [
                                     Expanded(
                                       child: SizedBox(
                                         height: 32,
-                                        child: Trend(
-                                          market.recent(stock),
-                                          context.move(q.price - stock.close),
+                                        child: TrendLine(
+                                          [
+                                            for (final p in market.recent(
+                                              stock,
+                                            ))
+                                              p.paise,
+                                          ],
+                                          context.move(state.quote.change.sign),
                                         ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    SizedBox(width: 119, child: _Price(q)),
+                                    SizedBox(
+                                      width: 119,
+                                      child: _Price(state.quote),
+                                    ),
                                   ],
                                 ),
                         ),
@@ -137,8 +151,8 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final q = widget.quote;
-    final delta = q.price - q.stock.close;
-    final tick = context.move(q.price - q.previous);
+    final delta = q.change;
+    final tick = context.move(q.tick);
     return RepaintBoundary(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -155,7 +169,7 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
                 child: child,
               ),
               child: Text(
-                Money(q.price).formatted,
+                q.price.formatted,
                 key: ValueKey('price-${q.stock.symbol}'),
                 style: digits.copyWith(fontSize: 16, letterSpacing: -.35),
               ),
@@ -168,14 +182,14 @@ class _PriceState extends State<_Price> with SingleTickerProviderStateMixin {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  Money(delta).signed,
+                  delta.signed,
                   style: digits.copyWith(
                     fontSize: 12,
-                    color: context.move(delta),
+                    color: context.move(delta.sign),
                   ),
                 ),
                 const SizedBox(width: 5),
-                ChangeTag(percent(delta, q.stock.close), delta),
+                ChangeTag(delta.percentOf(q.stock.close), delta.sign),
               ],
             ),
           ),

@@ -4,11 +4,11 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:zto_trade_clone/core/services/analytics/implementation/analytics_hub.dart';
 import 'package:zto_trade_clone/core/services/analytics/implementation/provider_adapters.dart';
-import 'package:zto_trade_clone/core/services/database/implementation/sqlite_database_service.dart';
+import 'package:zto_trade_clone/app/database.dart';
 
 import 'app/app.dart';
-import 'app/session.dart';
-import 'core/ui.dart';
+import 'app/di/app_dependencies.dart';
+import 'core/presentation/design_system/design_system.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,23 +22,23 @@ class Bootstrap extends StatefulWidget {
 }
 
 class _BootstrapState extends State<Bootstrap> {
-  static Future<Session> _open() async => Session.open(
-    await SqliteDatabaseService.open(databaseFactory),
+  static Future<AppDependencies> _open() async => AppDependencies.open(
+    await openAppDatabase(databaseFactory),
     analytics: AnalyticsHub([
       if (kDebugMode) ConsoleAnalyticsProvider(debugPrint),
     ]),
   );
 
-  Future<Session> session = _open();
+  Future<AppDependencies> dependencies = _open();
   @override
   void dispose() {
-    session.then((s) => s.dispose(), onError: (_) {});
+    dependencies.then((d) => d.dispose(), onError: (_) {});
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: session,
+    future: dependencies,
     builder: (context, snapshot) {
       if (snapshot.hasData) return TradeApp(snapshot.requireData);
       return MaterialApp(
@@ -47,12 +47,12 @@ class _BootstrapState extends State<Bootstrap> {
         darkTheme: tradeTheme(Brightness.dark),
         home: Scaffold(
           body: snapshot.hasError
-              ? Empty(
+              ? EmptyState(
                   Icons.storage,
                   'Unable to open local storage',
                   'Your existing data has not been reset.',
                   action: FilledButton(
-                    onPressed: () => setState(() => session = _open()),
+                    onPressed: () => setState(() => dependencies = _open()),
                     child: const Text('Retry'),
                   ),
                 )
